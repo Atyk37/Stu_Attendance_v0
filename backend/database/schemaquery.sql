@@ -132,3 +132,5 @@ CREATE INDEX idx_attendance_enrollment_date ON Attendance(enrollment_id, attenda
 CREATE INDEX idx_attendance_session ON Attendance(session_id);
 CREATE INDEX idx_enrollment_class ON Enrollments(class_id);
 CREATE INDEX idx_enrollment_student ON Enrollments(student_id);
+
+
