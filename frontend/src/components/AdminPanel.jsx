@@ -57,6 +57,13 @@ function AdminPanel({ admin }) {
     semester: 'Semester I'
   });
   const [promoting, setPromoting] = useState(false);
+  const [repeatPlacement, setRepeatPlacement] = useState({
+    student_id: '',
+    academic_year: '',
+    semester: ''
+  });
+  const [assigningPlacement, setAssigningPlacement] = useState(false);
+  const [showRepeatPlacement, setShowRepeatPlacement] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -92,7 +99,19 @@ function AdminPanel({ admin }) {
     ),
     [promotionCohort, students]
   );
+  const repeatStudent = students.find(
+    (student) => String(student.student_id) === repeatPlacement.student_id
+  );
   const nextCohort = nextPlacementByCohort[`${promotionCohort.academic_year}|${promotionCohort.semester}`];
+  const activeAccountCount = students.filter((student) => student.account_created_at).length;
+  const pendingAccountCount = students.filter(
+    (student) => student.account_student_id && !student.account_created_at
+  ).length;
+  const assignedCohortCount = new Set(
+    students
+      .filter((student) => student.academic_year && student.semester)
+      .map((student) => `${student.academic_year}|${student.semester}`)
+  ).size;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -269,90 +288,117 @@ function AdminPanel({ admin }) {
     }
   };
 
+  const handleAssignRepeatPlacement = async (event) => {
+    event.preventDefault();
+    if (!repeatStudent
+        || !semestersByYear[repeatPlacement.academic_year]?.includes(repeatPlacement.semester)) {
+      setFeedback({ success: false, message: 'Choose a student, study year, and valid semester.' });
+      return;
+    }
+
+    const target = `${repeatPlacement.academic_year}, ${repeatPlacement.semester}`;
+    const current = repeatStudent.academic_year && repeatStudent.semester
+      ? `${repeatStudent.academic_year}, ${repeatStudent.semester}`
+      : 'unassigned';
+    const confirmed = window.confirm(
+      `Assign ${repeatStudent.name || repeatStudent.name_myanmar} to repeat ${target}? Their current placement is ${current}. Existing attendance records will remain unchanged.`
+    );
+    if (!confirmed) return;
+
+    setAssigningPlacement(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/students/${repeatStudent.student_id}/placement`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${admin.token}`
+          },
+          body: JSON.stringify({
+            academic_year: repeatPlacement.academic_year,
+            semester: repeatPlacement.semester
+          })
+        }
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to update the student placement.');
+
+      setStudents((currentStudents) => currentStudents.map((student) =>
+        student.student_id === repeatStudent.student_id
+          ? { ...student, ...data.student }
+          : student
+      ));
+      setRepeatPlacement({ student_id: '', academic_year: '', semester: '' });
+      setShowRepeatPlacement(false);
+      setFeedback({ success: true, message: data.message });
+    } catch (error) {
+      setFeedback({ success: false, message: error.message });
+    } finally {
+      setAssigningPlacement(false);
+    }
+  };
+
   const inputClass = 'w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
   return (
-    <section className="grid gap-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="text-2xl font-bold text-slate-800">Admin Dashboard</h3>
-        <p className="mt-2 text-slate-600">Welcome, {admin.name}. Add students and manage their portal access.</p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl bg-blue-50 p-4">
-            <p className="text-sm text-blue-800">Students on roster</p>
-            <p className="mt-1 text-2xl font-bold text-blue-950">{students.length}</p>
-          </div>
-          <div className="rounded-xl bg-emerald-50 p-4">
-            <p className="text-sm text-emerald-800">Accounts ready to sign in</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-950">
-              {students.filter((student) => student.account_created_at).length}
+    <section className="mx-auto grid w-full max-w-7xl gap-6 lg:gap-8">
+      <header className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-6 text-white shadow-xl shadow-blue-950/10 sm:p-8">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-blue-200">Administration</p>
+            <h3 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Student management</h3>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100 sm:text-base">
+              Welcome back, {admin.name}. Manage student records, account access, and academic progress from one place.
             </p>
           </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-blue-900">
+              {(admin.name || 'A').trim().charAt(0).toUpperCase()}
+            </span>
+            <div>
+              <p className="text-xs text-blue-200">Signed in as</p>
+              <p className="text-sm font-semibold">{admin.name}</p>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h4 className="text-xl font-bold text-slate-800">Advance a student cohort</h4>
-        <p className="mt-1 text-sm text-slate-600">
-          Select a study year and semester to move all matching students to the next semester. Previous class and attendance records stay unchanged.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-            Current study year
-            <select
-              className={inputClass}
-              value={promotionCohort.academic_year}
-              onChange={(event) => {
-                const year = event.target.value;
-                setPromotionCohort({ academic_year: year, semester: semestersByYear[year][0] });
-              }}
-            >
-              {academicYears.map((year) => <option key={year} value={year}>{year}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-            Current semester
-            <select
-              className={inputClass}
-              value={promotionCohort.semester}
-              onChange={(event) => setPromotionCohort({ ...promotionCohort, semester: event.target.value })}
-            >
-              {semestersByYear[promotionCohort.academic_year].map((semester) => (
-                <option key={semester} value={semester}>{semester}</option>
-              ))}
-            </select>
-          </label>
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
+            <p className="text-sm text-blue-100">Total students</p>
+            <p className="mt-2 text-3xl font-bold">{students.length}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
+            <p className="text-sm text-blue-100">Accounts active</p>
+            <p className="mt-2 text-3xl font-bold">{activeAccountCount}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
+            <p className="text-sm text-blue-100">Awaiting activation</p>
+            <p className="mt-2 text-3xl font-bold">{pendingAccountCount}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
+            <p className="text-sm text-blue-100">Active cohorts</p>
+            <p className="mt-2 text-3xl font-bold">{assignedCohortCount}</p>
+          </div>
         </div>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-700">
-            <strong>{cohortStudents.length}</strong> matching student{cohortStudents.length === 1 ? '' : 's'}
-            {nextCohort && <> · Next: {nextCohort.academic_year}, {nextCohort.semester}</>}
-            {!nextCohort && ' · This is the final semester; there is no next semester.'}
-          </p>
-          <button
-            type="button"
-            onClick={handlePromoteCohort}
-            disabled={promoting || saving || studentActionId !== null || cohortStudents.length === 0 || !nextCohort}
-            className="rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {promoting ? 'Advancing cohort…' : 'Advance all matching students'}
-          </button>
-        </div>
-        <p className="mt-2 text-xs text-slate-500">
-          Matching codes: {cohortStudents.length
-            ? `${cohortStudents.slice(0, 8).map((student) => student.student_code).join(', ')}${cohortStudents.length > 8 ? `, and ${cohortStudents.length - 8} more` : ''}`
-            : 'None'}
-        </p>
-      </section>
+      </header>
 
       {feedback && (
-        <p className={`rounded-xl p-4 text-sm font-semibold ${feedback.success ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`} role="status">
+        <p className={`rounded-2xl border px-5 py-4 text-sm font-semibold shadow-sm ${feedback.success ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`} role="status">
           {feedback.message}
         </p>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h4 className="text-xl font-bold text-slate-800">Add a student</h4>
-        <p className="mt-1 text-sm text-slate-600">Add the student to the roster, then share their one-time activation code privately.</p>
+      <div className="grid items-stretch gap-6 xl:grid-cols-2">
+        <section className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+          <div className="mb-6 flex items-start gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-lg font-bold text-blue-700">+</span>
+            <div>
+              <h4 className="text-xl font-bold text-slate-900">Add a student</h4>
+              <p className="mt-1 text-sm leading-5 text-slate-500">Create a roster entry and give the student a one-time activation code.</p>
+            </div>
+          </div>
         <form onSubmit={handleSubmit} className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
             Student name
@@ -403,35 +449,281 @@ function AdminPanel({ admin }) {
             </select>
           </label>
           <div className="sm:col-span-2">
-            <button type="submit" disabled={saving || promoting} className="rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={saving || promoting} className="w-full rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
               {saving ? 'Adding…' : 'Add student'}
             </button>
           </div>
         </form>
 
-        {credentials && (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
-            <p className="font-semibold">Student activation details — share these privately</p>
-            <p className="mt-2">Email: {credentials.email}</p>
-            <p>Student code: {credentials.student_code}</p>
-            <p>One-time activation code: <strong>{credentials.activation_code}</strong></p>
-            <p className="mt-2 text-emerald-800">The code works once and expires in 7 days. The student creates their own password.</p>
-            <button type="button" onClick={() => setCredentials(null)} className="mt-3 font-semibold underline underline-offset-2">
-              Hide activation details
-            </button>
-          </div>
-        )}
-      </section>
+        </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+          <div className="mb-6 flex items-start gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-lg font-bold text-violet-700">↗</span>
+            <div>
+              <h4 className="text-xl font-bold text-slate-900">Advance a cohort</h4>
+              <p className="mt-1 text-sm leading-5 text-slate-500">Move everyone in a selected year and semester forward together.</p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+              Current study year
+              <select
+                className={inputClass}
+                value={promotionCohort.academic_year}
+                onChange={(event) => {
+                  const year = event.target.value;
+                  setPromotionCohort({ academic_year: year, semester: semestersByYear[year][0] });
+                }}
+              >
+                {academicYears.map((year) => <option key={year} value={year}>{year}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+              Current semester
+              <select
+                className={inputClass}
+                value={promotionCohort.semester}
+                onChange={(event) => setPromotionCohort({ ...promotionCohort, semester: event.target.value })}
+              >
+                {semestersByYear[promotionCohort.academic_year].map((semester) => (
+                  <option key={semester} value={semester}>{semester}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="mt-5 rounded-2xl bg-slate-50 p-4">
+            <p className="text-sm text-slate-700">
+              <strong className="text-lg text-slate-950">{cohortStudents.length}</strong> matching student{cohortStudents.length === 1 ? '' : 's'}
+              {nextCohort && <> <span className="text-slate-400">→</span> Next: {nextCohort.academic_year}, {nextCohort.semester}</>}
+              {!nextCohort && ' · Final semester'}
+            </p>
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              {cohortStudents.length
+                ? `Matching codes: ${cohortStudents.slice(0, 8).map((student) => student.student_code).join(', ')}${cohortStudents.length > 8 ? `, and ${cohortStudents.length - 8} more` : ''}`
+                : 'No students currently match this cohort.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handlePromoteCohort}
+            disabled={promoting || saving || studentActionId !== null || cohortStudents.length === 0 || !nextCohort}
+            className="mt-4 w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {promoting ? 'Advancing cohort…' : 'Advance all matching students'}
+          </button>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Past class and attendance records remain unchanged.</p>
+          <button
+            type="button"
+            onClick={() => setShowRepeatPlacement(true)}
+            disabled={students.length === 0 || promoting || assigningPlacement}
+            className="mt-5 w-full rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Set an individual repeat semester
+          </button>
+        </section>
+      </div>
+
+      {showRepeatPlacement && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !assigningPlacement) {
+              setShowRepeatPlacement(false);
+            }
+          }}
+        >
+          <section
+            className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="repeat-placement-title"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Individual placement</p>
+                <h4 id="repeat-placement-title" className="mt-2 text-2xl font-bold text-slate-900">
+                  Set a repeat semester
+                </h4>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  If a student needs to retake an exam, assign them to the semester they need to repeat. Other students will not move.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRepeatPlacement(false)}
+                disabled={assigningPlacement}
+                aria-label="Close repeat semester dialog"
+                className="rounded-xl px-3 py-2 text-xl text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleAssignRepeatPlacement} className="mt-6 grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+                Student
+                <select
+                  className={inputClass}
+                  value={repeatPlacement.student_id}
+                  onChange={(event) => {
+                    const student = students.find(
+                      (item) => String(item.student_id) === event.target.value
+                    );
+                    setRepeatPlacement({
+                      student_id: event.target.value,
+                      academic_year: student?.academic_year || '',
+                      semester: student?.semester || ''
+                    });
+                  }}
+                  required
+                >
+                  <option value="">Choose a student</option>
+                  {students.map((student) => (
+                    <option key={student.student_id} value={student.student_id}>
+                      {student.student_code} — {student.name || student.name_myanmar}
+                      {student.academic_year && student.semester
+                        ? ` · ${student.academic_year}, ${student.semester}`
+                        : ' · Unassigned'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {repeatStudent && (
+                <p className="text-xs text-slate-500 sm:col-span-2">
+                  Current placement: {repeatStudent.academic_year && repeatStudent.semester
+                    ? `${repeatStudent.academic_year}, ${repeatStudent.semester}`
+                    : 'Unassigned'}
+                </p>
+              )}
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+                Study year to repeat
+                <select
+                  className={inputClass}
+                  value={repeatPlacement.academic_year}
+                  onChange={(event) => {
+                    const year = event.target.value;
+                    setRepeatPlacement({
+                      ...repeatPlacement,
+                      academic_year: year,
+                      semester: semestersByYear[year]?.[0] || ''
+                    });
+                  }}
+                  disabled={!repeatPlacement.student_id}
+                  required
+                >
+                  <option value="">Choose a year</option>
+                  {academicYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+                Semester to repeat
+                <select
+                  className={inputClass}
+                  value={repeatPlacement.semester}
+                  onChange={(event) => setRepeatPlacement({
+                    ...repeatPlacement,
+                    semester: event.target.value
+                  })}
+                  disabled={!repeatPlacement.academic_year}
+                  required
+                >
+                  <option value="">Choose a semester</option>
+                  {(semestersByYear[repeatPlacement.academic_year] || []).map((semester) => (
+                    <option key={semester} value={semester}>{semester}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex justify-end gap-3 sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRepeatPlacement(false)}
+                  disabled={assigningPlacement}
+                  className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    assigningPlacement || promoting || saving || studentActionId !== null
+                    || !repeatStudent
+                    || !semestersByYear[repeatPlacement.academic_year]?.includes(repeatPlacement.semester)
+                  }
+                  className="rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {assigningPlacement ? 'Saving…' : 'Assign repeat semester'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {credentials && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setCredentials(null);
+          }}
+        >
+          <section
+            className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="student-activation-title"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Account access</p>
+                <h4 id="student-activation-title" className="mt-2 text-2xl font-bold text-slate-900">
+                  Student activation
+                </h4>
+                <p className="mt-1 text-sm text-slate-600">Share these details privately with the student.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCredentials(null)}
+                aria-label="Close activation details"
+                className="rounded-xl px-3 py-2 text-xl text-slate-500 transition hover:bg-slate-100"
+              >
+                ×
+              </button>
+            </div>
+            <div className="mt-6 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-950">
+              <p><span className="text-emerald-800">Email:</span> <strong>{credentials.email}</strong></p>
+              <p><span className="text-emerald-800">Student code:</span> <strong>{credentials.student_code}</strong></p>
+              <div>
+                <p className="text-emerald-800">One-time activation code</p>
+                <p className="mt-2 break-all rounded-xl bg-white px-4 py-3 font-mono text-lg font-bold tracking-wide">
+                  {credentials.activation_code}
+                </p>
+              </div>
+            </div>
+            <p className="mt-4 text-sm leading-6 text-slate-600">
+              The code can be used once and expires in 7 days. The student will choose their own password when activating the account.
+            </p>
+            <button
+              type="button"
+              onClick={() => setCredentials(null)}
+              className="mt-6 w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Done
+            </button>
+          </section>
+        </div>
+      )}
+
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h4 className="text-xl font-bold text-slate-800">Student roster</h4>
+          <div className="px-6 pt-6 sm:px-7 sm:pt-7">
+            <h4 className="text-xl font-bold text-slate-900">Student roster</h4>
             <p className="mt-1 text-sm text-slate-600">
               Showing {filteredStudents.length} of {students.length} students. Search by name, code, email, or username.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 px-6 sm:grid-cols-3 sm:px-7">
             <input
               className={inputClass}
               type="search"

@@ -390,6 +390,48 @@ exports.promoteStudentCohort = async (req, res) => {
   }
 };
 
+exports.setStudentPlacement = async (req, res) => {
+  const studentId = Number(req.params.studentId);
+  const { academic_year: academicYear, semester } = req.body || {};
+  if (!Number.isSafeInteger(studentId) || studentId < 1) {
+    return res.status(400).json({ success: false, message: 'A valid student ID is required.' });
+  }
+  if (!isValidAcademicPlacement(academicYear, semester)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid study year and semester.' });
+  }
+
+  let connection;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [students] = await connection.query(
+      'SELECT student_id FROM Students WHERE student_id = ? FOR UPDATE',
+      [studentId]
+    );
+    if (students.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: 'Student not found.' });
+    }
+
+    await connection.query(
+      'UPDATE Students SET academic_year = ?, semester = ? WHERE student_id = ?',
+      [academicYear, semester, studentId]
+    );
+    await connection.commit();
+    res.json({
+      success: true,
+      message: `Student assigned to ${academicYear}, ${semester}.`,
+      student: { student_id: studentId, academic_year: academicYear, semester }
+    });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    console.error('Unable to set student study placement:', error);
+    res.status(500).json({ success: false, message: 'Unable to update the student placement right now.' });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
 exports.deleteStudent = async (req, res) => {
   const studentId = Number(req.params.studentId);
   if (!Number.isSafeInteger(studentId) || studentId < 1) {
