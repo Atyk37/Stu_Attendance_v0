@@ -3,6 +3,7 @@ USE attendance_system;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS Attendance;
+DROP TABLE IF EXISTS AttendanceDeviceClaims;
 DROP TABLE IF EXISTS AttendanceSessions;
 DROP TABLE IF EXISTS Enrollments;
 DROP TABLE IF EXISTS StudentAccounts;
@@ -125,6 +126,24 @@ CREATE TABLE Attendance (
         ON DELETE CASCADE,
 
     UNIQUE KEY uq_enrollment_date (enrollment_id, attendance_date)
+) ENGINE=InnoDB;
+
+CREATE TABLE AttendanceDeviceClaims (
+    session_id INT NOT NULL,
+    student_id INT NOT NULL,
+    device_id_hash CHAR(64) NOT NULL,
+    claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (session_id, student_id),
+    UNIQUE KEY uq_attendance_device_session (session_id, device_id_hash),
+
+    CONSTRAINT fk_device_claim_session
+        FOREIGN KEY (session_id) REFERENCES AttendanceSessions(session_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_device_claim_student
+        FOREIGN KEY (student_id) REFERENCES Students(student_id)
+        ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_session_class ON AttendanceSessions(class_id, is_active, expires_at);

@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { hashPassword, verifyPassword } = require('../utils/password');
+const { createStudentSession } = require('../utils/studentSession');
 const { createHash, timingSafeEqual } = require('crypto');
 
 exports.signup = async (req, res) => {
@@ -115,7 +116,11 @@ exports.login = async (req, res) => {
     }
     const student = { ...rows[0] };
     delete student.password;
-    res.json({ success: true, student });
+    res.json({
+      success: true,
+      student,
+      token: createStudentSession(student.student_id)
+    });
   } catch (error) {
     console.error('Student login failed:', error);
     res.status(500).json({ success: false, message: 'Unable to sign in right now.' });
@@ -124,18 +129,21 @@ exports.login = async (req, res) => {
 
 // Submit live attendance code
 exports.submitAttendance = async (req, res) => {
-  const { student_code, course_code, session_code } = req.body;
+  const { course_code, session_code, device_id: deviceId } = req.body || {};
 
   try {
-    const cleanStudentCode = student_code.trim().toUpperCase();
-    const cleanCourseCode = course_code?.trim().toUpperCase();
-    const cleanSessionCode = session_code?.trim();
+    const cleanCourseCode = typeof course_code === 'string' ? course_code.trim().toUpperCase() : '';
+    const cleanSessionCode = typeof session_code === 'string' ? session_code.trim() : '';
+    const cleanDeviceId = typeof deviceId === 'string' ? deviceId.trim().toLowerCase() : '';
 
     if (!cleanCourseCode) {
       return res.status(400).json({ success: false, message: 'Course code is required.' });
     }
     if (!/^\d{6}$/.test(cleanSessionCode || '')) {
       return res.status(400).json({ success: false, message: 'A valid 6-digit attendance code is required.' });
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(cleanDeviceId)) {
+      return res.status(400).json({ success: false, message: 'Unable to identify this browser for the attendance session. Refresh and try again.' });
     }
 
     const [sessions] = await db.query(
@@ -157,11 +165,10 @@ exports.submitAttendance = async (req, res) => {
     }
 
     const [enrollments] = await db.query(
-      `SELECT e.enrollment_id
+      `SELECT e.enrollment_id, e.student_id
        FROM Enrollments e
-       JOIN Students s ON e.student_id = s.student_id
-       WHERE s.student_code = ? AND e.class_id = ?`,
-      [cleanStudentCode, activeSession.class_id]
+       WHERE e.student_id = ? AND e.class_id = ?`,
+      [req.studentId, activeSession.class_id]
     );
 
     if (enrollments.length === 0) {
@@ -169,9 +176,21 @@ exports.submitAttendance = async (req, res) => {
     }
 
     const enrollmentId = enrollments[0].enrollment_id;
+    const deviceIdHash = createHash('sha256').update(cleanDeviceId).digest('hex');
     const connection = await db.getConnection();
     try {
       await connection.beginTransaction();
+      const [activeSessions] = await connection.query(
+        `SELECT session_id
+         FROM AttendanceSessions
+         WHERE session_id = ? AND is_active = TRUE AND expires_at > NOW()`,
+        [activeSession.session_id]
+      );
+      if (activeSessions.length === 0) {
+        await connection.rollback();
+        return res.status(400).json({ success: false, message: 'Invalid or expired session code.' });
+      }
+
       await connection.query('SELECT enrollment_id FROM Enrollments WHERE enrollment_id = ? FOR UPDATE', [enrollmentId]);
 
       const [existingAttendance] = await connection.query(
@@ -185,6 +204,12 @@ exports.submitAttendance = async (req, res) => {
       }
 
       await connection.query(
+        `INSERT INTO AttendanceDeviceClaims (session_id, student_id, device_id_hash)
+         VALUES (?, ?, ?)`,
+        [activeSession.session_id, enrollments[0].student_id, deviceIdHash]
+      );
+
+      await connection.query(
         `INSERT INTO Attendance (enrollment_id, session_id, attendance_date, status)
          VALUES (?, ?, CURDATE(), 'PRESENT')`,
         [enrollmentId, activeSession.session_id]
@@ -192,6 +217,12 @@ exports.submitAttendance = async (req, res) => {
       await connection.commit();
     } catch (error) {
       await connection.rollback();
+      if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({
+          success: false,
+          message: 'This student or browser has already been used in this attendance session.'
+        });
+      }
       throw error;
     } finally {
       connection.release();

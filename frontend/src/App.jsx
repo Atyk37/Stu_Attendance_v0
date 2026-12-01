@@ -14,7 +14,10 @@ const homePathByRole = {
 function readStoredUser() {
   try {
     const savedUser = JSON.parse(localStorage.getItem('attendance_user'));
-    if (savedUser && homePathByRole[savedUser.role]) return savedUser;
+    if (savedUser && homePathByRole[savedUser.role]
+        && (savedUser.role !== 'student' || typeof savedUser.token === 'string')) {
+      return savedUser;
+    }
 
     const savedTeacher = JSON.parse(localStorage.getItem('attendance_teacher'));
     return savedTeacher ? { ...savedTeacher, role: 'teacher' } : null;
@@ -76,8 +79,14 @@ function LoginPage({ onAuthenticated, adminLogin }) {
 
       const account = data[role];
       if (!account) throw new Error('The server returned an invalid account.');
-      if (role === 'admin' && !data.token) throw new Error('The server did not return an admin session.');
-      onAuthenticated({ ...account, role, ...(role === 'admin' ? { token: data.token } : {}) });
+      if ((role === 'admin' || role === 'student') && !data.token) {
+        throw new Error(`The server did not return a ${role} session.`);
+      }
+      onAuthenticated({
+        ...account,
+        role,
+        ...(['admin', 'student'].includes(role) ? { token: data.token } : {})
+      });
     } catch (error) {
       setFeedback({ success: false, message: error.message });
     }
