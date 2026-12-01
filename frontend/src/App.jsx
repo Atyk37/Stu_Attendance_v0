@@ -23,12 +23,18 @@ function readStoredUser() {
   }
 }
 
-function LoginPage({ onAuthenticated }) {
-  const [role, setRole] = useState('student');
+function LoginPage({ onAuthenticated, adminLogin }) {
+  const [role, setRole] = useState(adminLogin ? 'admin' : 'student');
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({ name: '', email: '', student_code: '', activation_code: '', password: '' });
   const [feedback, setFeedback] = useState(null);
   const isSignup = mode === 'signup' && (role === 'teacher' || role === 'student');
+
+  useEffect(() => {
+    setRole(adminLogin ? 'admin' : 'student');
+    setMode('login');
+    setFeedback(null);
+  }, [adminLogin]);
 
   const handleRoleChange = (event) => {
     const nextRole = event.target.value;
@@ -88,18 +94,23 @@ function LoginPage({ onAuthenticated }) {
           : 'Use your account details to open your attendance portal.'}
       </p>
       <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          Role
-          <select
-            value={role}
-            onChange={handleRoleChange}
-            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          >
-            <option value="student">Student</option>
-            <option value="teacher">Teacher</option>
-            <option value="admin">Admin</option>
-          </select>
-        </label>
+        {adminLogin ? (
+          <p className="rounded-xl bg-blue-50 px-3 py-2.5 text-sm font-medium text-blue-800">
+            Administrator sign in
+          </p>
+        ) : (
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Role
+            <select
+              value={role}
+              onChange={handleRoleChange}
+              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="student">Student</option>
+              <option value="teacher">Teacher</option>
+            </select>
+          </label>
+        )}
 
         {isSignup && role === 'teacher' && (
           <input
@@ -198,9 +209,6 @@ function LoginPage({ onAuthenticated }) {
             : 'Your school admin must add you and give you an activation code before you can sign in.'}
         </p>
       )}
-      {role === 'admin' && (
-        <p className="mt-4 text-sm text-slate-500">Admin accounts are created by an authorized operator.</p>
-      )}
     </section>
   );
 }
@@ -208,20 +216,26 @@ function LoginPage({ onAuthenticated }) {
 export default function App() {
   const [user, setUser] = useState(readStoredUser);
   const [viewRole, setViewRole] = useState(() => readStoredUser()?.role || 'login');
+  const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
 
   useEffect(() => {
     const expectedView = user?.role || 'login';
-    const expectedPath = homePathByRole[expectedView] || '/login';
+    const isAdminLoginPath = !user && currentPath === '/login/admin';
+    const expectedPath = user
+      ? homePathByRole[expectedView] || '/login'
+      : isAdminLoginPath ? '/login/admin' : '/login';
     if (window.location.pathname !== expectedPath) {
       window.history.replaceState(null, '', expectedPath);
+      setCurrentPath(expectedPath);
     }
 
     const handlePopState = () => {
       setViewRole(user?.role || 'login');
+      setCurrentPath(window.location.pathname);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [user]);
+  }, [currentPath, user]);
 
   const changeView = (nextView) => {
     setViewRole(nextView);
@@ -229,6 +243,7 @@ export default function App() {
     if (window.location.pathname !== nextPath) {
       window.history.pushState(null, '', nextPath);
     }
+    setCurrentPath(nextPath);
   };
 
   const handleAuthenticated = (authenticatedUser) => {
@@ -278,7 +293,10 @@ export default function App() {
         ) : viewRole === 'admin' && user?.role === 'admin' ? (
           <AdminPanel admin={user} />
         ) : (
-          <LoginPage onAuthenticated={handleAuthenticated} />
+          <LoginPage
+            onAuthenticated={handleAuthenticated}
+            adminLogin={!user && currentPath === '/login/admin'}
+          />
         )}
       </main>
     </div>
