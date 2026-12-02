@@ -62,7 +62,8 @@ function AdminPanel({ admin }) {
   const [feedback, setFeedback] = useState(null);
   const [credentials, setCredentials] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingStudent, setSavingStudent] = useState(false);
+  const [savingTeacher, setSavingTeacher] = useState(false);
   const [studentActionId, setStudentActionId] = useState(null);
   const [teacherActionId, setTeacherActionId] = useState(null);
   const [promotionCohort, setPromotionCohort] = useState({
@@ -131,7 +132,7 @@ function AdminPanel({ admin }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setSaving(true);
+    setSavingStudent(true);
     setFeedback(null);
     setCredentials(null);
 
@@ -177,13 +178,13 @@ function AdminPanel({ admin }) {
     } catch (error) {
       setFeedback({ success: false, message: error.message });
     } finally {
-      setSaving(false);
+      setSavingStudent(false);
     }
   };
 
   const handleTeacherSubmit = async (event) => {
     event.preventDefault();
-    setSaving(true);
+    setSavingTeacher(true);
     setFeedback(null);
     setCredentials(null);
     try {
@@ -228,7 +229,7 @@ function AdminPanel({ admin }) {
     } catch (error) {
       setFeedback({ success: false, message: error.message });
     } finally {
-      setSaving(false);
+      setSavingTeacher(false);
     }
   };
 
@@ -572,10 +573,10 @@ function AdminPanel({ admin }) {
             <div className="sm:col-span-2">
               <button
                 type="submit"
-                disabled={saving}
+                disabled={savingTeacher}
                 className="w-full rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
-                {saving ? 'Adding…' : 'Add teacher'}
+                {savingTeacher ? 'Adding…' : 'Add teacher'}
               </button>
             </div>
           </form>
@@ -639,8 +640,8 @@ function AdminPanel({ admin }) {
             </select>
           </label>
           <div className="sm:col-span-2">
-            <button type="submit" disabled={saving || promoting} className="w-full rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-              {saving ? 'Adding…' : 'Add student'}
+            <button type="submit" disabled={savingStudent || promoting} className="w-full rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+              {savingStudent ? 'Adding…' : 'Add student'}
             </button>
           </div>
         </form>
@@ -697,7 +698,7 @@ function AdminPanel({ admin }) {
           <button
             type="button"
             onClick={handlePromoteCohort}
-            disabled={promoting || saving || studentActionId !== null || cohortStudents.length === 0 || !nextCohort}
+            disabled={promoting || savingStudent || savingTeacher || studentActionId !== null || cohortStudents.length === 0 || !nextCohort}
             className="mt-4 w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {promoting ? 'Advancing cohort…' : 'Advance all matching students'}
@@ -836,7 +837,7 @@ function AdminPanel({ admin }) {
                 <button
                   type="submit"
                   disabled={
-                    assigningPlacement || promoting || saving || studentActionId !== null
+                    assigningPlacement || promoting || savingStudent || savingTeacher || studentActionId !== null
                     || !repeatStudent
                     || !semestersByYear[repeatPlacement.academic_year]?.includes(repeatPlacement.semester)
                   }
