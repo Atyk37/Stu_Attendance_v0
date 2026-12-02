@@ -160,7 +160,7 @@ Open the Vite URL shown in the terminal, normally `http://localhost:5173`.
 1. Sign in as **Admin** with the credentials created in step 7.
 2. Register students from the admin dashboard and assign their study year and semester. Use the roster’s **Edit** and **Delete** actions to maintain their details. Deleting a student also permanently removes their enrollments and attendance records.
 3. At semester end, filter the cohort by study year and semester in **Advance a student cohort** and advance all matching students together. Their previous class and attendance records remain unchanged.
-4. Give students their email, student code, and activation code privately. Give teachers their name, username, email, and activation code privately. Activation codes expire in 7 days and can be reissued from the admin dashboard.
+4. Give students their email, student code, and activation code privately. Give teachers their name, username, email, and activation code privately. Activation codes expire in 7 days and can be reissued from the admin dashboard. Admins can edit teacher details or delete a teacher; deletion permanently removes that teacher's classes and related enrollment and attendance records.
 5. Students and teachers choose their role, select **Have an activation code? Activate your account**, and choose their own password. After activation, they sign in with their email and password; students also enter their student code.
 6. Teachers can then create and select a course, add all roster students matching that course’s study year and semester (or add one matching student by code), and open an attendance session.
 7. Give the six-digit attendance code to students so they can submit attendance.

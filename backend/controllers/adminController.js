@@ -80,6 +80,172 @@ exports.getTeachers = async (_req, res) => {
   }
 };
 
+exports.updateTeacher = async (req, res) => {
+  const teacherId = Number(req.params.teacherId);
+  if (!Number.isSafeInteger(teacherId) || teacherId < 1) {
+    return res.status(400).json({ success: false, message: 'A valid teacher ID is required.' });
+  }
+
+  const { name, username, email, password } = req.body || {};
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const cleanUsername = typeof username === 'string' ? username.trim() : '';
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const updatePassword = typeof password === 'string' && password.length > 0;
+  if (!cleanName || !cleanUsername || !cleanEmail) {
+    return res.status(400).json({
+      success: false,
+      message: 'Name, username, and email are required.'
+    });
+  }
+  if (cleanName.length > 100 || cleanUsername.length > 50 || cleanEmail.length > 100) {
+    return res.status(400).json({
+      success: false,
+      message: 'Name and email must be at most 100 characters, and username at most 50 characters.'
+    });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+  }
+  if (password !== undefined && typeof password !== 'string') {
+    return res.status(400).json({ success: false, message: 'Password must be text.' });
+  }
+  if (updatePassword && password.length < 6) {
+    return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+  }
+
+  let connection;
+  try {
+    const hashedPassword = updatePassword ? await hashPassword(password) : null;
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [existingTeachers] = await connection.query(
+      `SELECT teacher_id,
+              CASE WHEN password IS NOT NULL
+                   THEN COALESCE(activated_at, created_at)
+                   ELSE NULL
+              END AS account_created_at
+       FROM Teachers
+       WHERE teacher_id = ?
+       FOR UPDATE`,
+      [teacherId]
+    );
+    if (existingTeachers.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: 'Teacher not found.' });
+    }
+
+    if (updatePassword) {
+      await connection.query(
+        `UPDATE Teachers
+         SET name = ?, username = ?, email = ?, password = ?, activated_at = COALESCE(activated_at, NOW()),
+             activation_code_hash = NULL, activation_expires_at = NULL
+         WHERE teacher_id = ?`,
+        [cleanName, cleanUsername, cleanEmail, hashedPassword, teacherId]
+      );
+    } else {
+      await connection.query(
+        'UPDATE Teachers SET name = ?, username = ?, email = ? WHERE teacher_id = ?',
+        [cleanName, cleanUsername, cleanEmail, teacherId]
+      );
+    }
+
+    await connection.commit();
+    res.json({
+      success: true,
+      message: 'Teacher details updated.',
+      teacher: {
+        teacher_id: teacherId,
+        name: cleanName,
+        username: cleanUsername,
+        email: cleanEmail,
+        account_created_at: updatePassword
+          ? new Date()
+          : existingTeachers[0].account_created_at
+      }
+    });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({
+        success: false,
+        message: 'That teacher email or username is already in use.'
+      });
+    }
+    console.error('Unable to update teacher:', error);
+    res.status(500).json({ success: false, message: 'Unable to update teacher right now.' });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
+exports.deleteTeacher = async (req, res) => {
+  const teacherId = Number(req.params.teacherId);
+  if (!Number.isSafeInteger(teacherId) || teacherId < 1) {
+    return res.status(400).json({ success: false, message: 'A valid teacher ID is required.' });
+  }
+
+  let connection;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [teachers] = await connection.query(
+      'SELECT teacher_id FROM Teachers WHERE teacher_id = ? FOR UPDATE',
+      [teacherId]
+    );
+    if (teachers.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: 'Teacher not found.' });
+    }
+
+    const [classes] = await connection.query(
+      'SELECT class_id, course_id FROM Classes WHERE teacher_id = ? FOR UPDATE',
+      [teacherId]
+    );
+    const courseIds = [...new Set(classes.map((classItem) => classItem.course_id))];
+    if (courseIds.length > 0) {
+      const placeholders = courseIds.map(() => '?').join(', ');
+      await connection.query(
+        `SELECT course_id FROM Courses WHERE course_id IN (${placeholders}) FOR UPDATE`,
+        courseIds
+      );
+    }
+    await connection.query('DELETE FROM Classes WHERE teacher_id = ?', [teacherId]);
+
+    if (courseIds.length > 0) {
+      const placeholders = courseIds.map(() => '?').join(', ');
+      const [remainingClasses] = await connection.query(
+        `SELECT DISTINCT course_id
+         FROM Classes
+         WHERE course_id IN (${placeholders})`,
+        courseIds
+      );
+      const coursesStillInUse = new Set(remainingClasses.map((classItem) => classItem.course_id));
+      const unusedCourseIds = courseIds.filter((courseId) => !coursesStillInUse.has(courseId));
+      if (unusedCourseIds.length > 0) {
+        const unusedPlaceholders = unusedCourseIds.map(() => '?').join(', ');
+        await connection.query(
+          `DELETE FROM Courses WHERE course_id IN (${unusedPlaceholders})`,
+          unusedCourseIds
+        );
+      }
+    }
+    await connection.query('DELETE FROM Teachers WHERE teacher_id = ?', [teacherId]);
+    await connection.commit();
+
+    res.json({
+      success: true,
+      message: `Teacher deleted with ${classes.length} class${classes.length === 1 ? '' : 'es'} and related attendance data.`,
+      deleted_class_count: classes.length
+    });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    console.error('Unable to delete teacher:', error);
+    res.status(500).json({ success: false, message: 'Unable to delete teacher right now.' });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
 exports.createTeacher = async (req, res) => {
   const { name, username, email } = req.body || {};
   const cleanName = typeof name === 'string' ? name.trim() : '';

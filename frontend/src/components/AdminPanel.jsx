@@ -55,7 +55,9 @@ function AdminPanel({ admin }) {
   const [form, setForm] = useState(emptyForm);
   const [teacherForm, setTeacherForm] = useState(emptyTeacherForm);
   const [editingStudent, setEditingStudent] = useState(null);
+  const [editingTeacher, setEditingTeacher] = useState(null);
   const [editForm, setEditForm] = useState(emptyForm);
+  const [teacherEditForm, setTeacherEditForm] = useState({ name: '', username: '', email: '', password: '' });
   const [search, setSearch] = useState('');
   const [rosterYear, setRosterYear] = useState('all');
   const [rosterSemester, setRosterSemester] = useState('all');
@@ -66,6 +68,7 @@ function AdminPanel({ admin }) {
   const [savingTeacher, setSavingTeacher] = useState(false);
   const [studentActionId, setStudentActionId] = useState(null);
   const [teacherActionId, setTeacherActionId] = useState(null);
+  const [teacherActionType, setTeacherActionType] = useState(null);
   const [promotionCohort, setPromotionCohort] = useState({
     academic_year: 'First Year',
     semester: 'Semester I'
@@ -233,8 +236,81 @@ function AdminPanel({ admin }) {
     }
   };
 
+  const startEditingTeacher = (teacher) => {
+    setEditingTeacher(teacher);
+    setTeacherEditForm({
+      name: teacher.name || '',
+      username: teacher.username || '',
+      email: teacher.email || '',
+      password: ''
+    });
+    setFeedback(null);
+  };
+
+  const handleUpdateTeacher = async (event) => {
+    event.preventDefault();
+    setTeacherActionId(editingTeacher.teacher_id);
+    setTeacherActionType('edit');
+    setFeedback(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/teachers/${editingTeacher.teacher_id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${admin.token}`
+        },
+        body: JSON.stringify(teacherEditForm)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to update teacher.');
+
+      setTeachers((current) => current.map((teacher) =>
+        teacher.teacher_id === data.teacher.teacher_id
+          ? { ...teacher, ...data.teacher }
+          : teacher
+      ));
+      setEditingTeacher(null);
+      setTeacherEditForm({ name: '', username: '', email: '', password: '' });
+      setFeedback({ success: true, message: data.message });
+    } catch (error) {
+      setFeedback({ success: false, message: error.message });
+    } finally {
+      setTeacherActionId(null);
+      setTeacherActionType(null);
+    }
+  };
+
+  const handleDeleteTeacher = async (teacher) => {
+    const confirmed = window.confirm(
+      `Delete ${teacher.name} (${teacher.email})? This permanently deletes their classes, enrollments, attendance sessions, and related attendance records.`
+    );
+    if (!confirmed) return;
+
+    setTeacherActionId(teacher.teacher_id);
+    setTeacherActionType('delete');
+    setFeedback(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/teachers/${teacher.teacher_id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${admin.token}` }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to delete teacher.');
+
+      setTeachers((current) => current.filter((item) => item.teacher_id !== teacher.teacher_id));
+      if (editingTeacher?.teacher_id === teacher.teacher_id) setEditingTeacher(null);
+      setFeedback({ success: true, message: data.message });
+    } catch (error) {
+      setFeedback({ success: false, message: error.message });
+    } finally {
+      setTeacherActionId(null);
+      setTeacherActionType(null);
+    }
+  };
+
   const handleRegenerateTeacherActivationCode = async (teacher) => {
     setTeacherActionId(teacher.teacher_id);
+    setTeacherActionType('code');
     setFeedback(null);
     setCredentials(null);
     try {
@@ -270,6 +346,7 @@ function AdminPanel({ admin }) {
       setFeedback({ success: false, message: error.message });
     } finally {
       setTeacherActionId(null);
+      setTeacherActionType(null);
     }
   };
 
@@ -860,7 +937,7 @@ function AdminPanel({ admin }) {
           <p className="px-6 py-5 text-sm text-slate-500 sm:px-7">No teachers have been added yet.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-sm">
+            <table className="w-full min-w-[800px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-6 py-3 sm:px-7">Teacher</th>
@@ -886,16 +963,38 @@ function AdminPanel({ admin }) {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right sm:px-7">
-                      {!teacher.account_created_at && (
+                      <div className="flex flex-wrap justify-end gap-x-3 gap-y-2">
+                        {!teacher.account_created_at && (
+                          <button
+                            type="button"
+                            onClick={() => handleRegenerateTeacherActivationCode(teacher)}
+                            disabled={teacherActionId === teacher.teacher_id}
+                            className="font-semibold text-blue-700 hover:text-blue-900 disabled:opacity-50"
+                          >
+                            {teacherActionId === teacher.teacher_id && teacherActionType === 'code'
+                              ? 'Sending…'
+                              : 'New activation code'}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleRegenerateTeacherActivationCode(teacher)}
-                          disabled={teacherActionId === teacher.teacher_id}
+                          onClick={() => startEditingTeacher(teacher)}
+                          disabled={teacherActionId !== null}
                           className="font-semibold text-blue-700 hover:text-blue-900 disabled:opacity-50"
                         >
-                          {teacherActionId === teacher.teacher_id ? 'Creating…' : 'New activation code'}
+                          Edit
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTeacher(teacher)}
+                          disabled={teacherActionId !== null}
+                          className="font-semibold text-red-700 hover:text-red-900 disabled:opacity-50"
+                        >
+                          {teacherActionId === teacher.teacher_id && teacherActionType === 'delete'
+                            ? 'Deleting…'
+                            : 'Delete'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -904,6 +1003,109 @@ function AdminPanel({ admin }) {
           </div>
         )}
       </section>
+
+      {editingTeacher && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && teacherActionId !== editingTeacher.teacher_id) {
+              setEditingTeacher(null);
+            }
+          }}
+        >
+          <section
+            className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-teacher-title"
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h4 id="edit-teacher-title" className="text-xl font-bold text-slate-900">
+                  Edit {editingTeacher.name}
+                </h4>
+                <p className="mt-1 text-sm text-slate-600">
+                  Leave the password blank to keep it unchanged.
+                  {!editingTeacher.account_created_at && ' Setting a password activates this teacher account.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingTeacher(null)}
+                disabled={teacherActionId === editingTeacher.teacher_id}
+                aria-label="Close edit teacher dialog"
+                className="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleUpdateTeacher} className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+                Teacher name
+                <input
+                  className={inputClass}
+                  value={teacherEditForm.name}
+                  onChange={(event) => setTeacherEditForm({ ...teacherEditForm, name: event.target.value })}
+                  maxLength={100}
+                  required
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+                Username
+                <input
+                  className={inputClass}
+                  value={teacherEditForm.username}
+                  onChange={(event) => setTeacherEditForm({ ...teacherEditForm, username: event.target.value })}
+                  maxLength={50}
+                  required
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+                Email (login)
+                <input
+                  className={inputClass}
+                  type="email"
+                  value={teacherEditForm.email}
+                  onChange={(event) => setTeacherEditForm({ ...teacherEditForm, email: event.target.value })}
+                  required
+                  autoComplete="email"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+                {editingTeacher.account_created_at ? 'New password (optional)' : 'Password to activate account (optional)'}
+                <input
+                  className={inputClass}
+                  type="password"
+                  value={teacherEditForm.password}
+                  onChange={(event) => setTeacherEditForm({ ...teacherEditForm, password: event.target.value })}
+                  minLength={teacherEditForm.password ? 6 : undefined}
+                  autoComplete="new-password"
+                />
+              </label>
+              <div className="flex justify-end gap-2 sm:col-span-2">
+                <button
+                  type="submit"
+                  disabled={teacherActionId === editingTeacher.teacher_id}
+                  className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:opacity-60"
+                >
+                  {teacherActionId === editingTeacher.teacher_id && teacherActionType === 'edit'
+                    ? 'Saving…'
+                    : 'Save changes'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingTeacher(null)}
+                  disabled={teacherActionId === editingTeacher.teacher_id}
+                  className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       {credentials && (
         <div
