@@ -48,6 +48,12 @@ cd ../frontend
 npm install
 ```
 
+## 3a. Configure Gmail activation emails
+
+1. Enable 2-Step Verification on the Gmail account that will send activation emails, then create a Google App Password. Do not use your regular Google password.
+2. In the `server` folder, copy `.env.example` to `.env` and set `GMAIL_USER`, `GMAIL_APP_PASSWORD`, and optionally `GMAIL_FROM`. Do not commit or share the `.env` file.
+3. Restart the server after changing `.env`. Admin registration and activation-code reissue will email the code to the account address. If email delivery fails, the admin dashboard reports the issue and displays the code for manual sharing.
+
 ## 4. Configure MySQL
 
 Start MySQL. The application currently uses these settings in `backend/config/db.js`:

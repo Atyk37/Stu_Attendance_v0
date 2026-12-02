@@ -2,6 +2,7 @@ const db = require('../config/db');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { createAdminSession } = require('../utils/adminSession');
 const { createHash, randomBytes } = require('crypto');
+const { sendActivationEmail } = require('../utils/activationEmail');
 const {
   isValidAcademicPlacement,
   getNextAcademicPlacement
@@ -105,9 +106,33 @@ exports.createTeacher = async (req, res) => {
        VALUES (?, ?, ?, NULL, ?, DATE_ADD(NOW(), INTERVAL 7 DAY))`,
       [cleanName, cleanUsername, cleanEmail, activation.hash]
     );
+    try {
+      await sendActivationEmail({
+        email: cleanEmail,
+        name: cleanName,
+        username: cleanUsername,
+        role: 'teacher',
+        activationCode: activation.code
+      });
+    } catch (emailError) {
+      console.error('Unable to email teacher activation code:', emailError.message);
+      return res.status(502).json({
+        success: false,
+        accountCreated: true,
+        message: 'Teacher was added, but the activation email could not be sent. Check Gmail settings; the code is shown so you can share it manually.',
+        teacher: {
+          teacher_id: result.insertId,
+          name: cleanName,
+          username: cleanUsername,
+          email: cleanEmail,
+          account_created_at: null,
+          activation_code: activation.code
+        }
+      });
+    }
     res.status(201).json({
       success: true,
-      message: 'Teacher added. Share the activation code privately. It expires in 7 days.',
+      message: 'Teacher added. The activation code was emailed; it expires in 7 days.',
       teacher: {
         teacher_id: result.insertId,
         name: cleanName,
@@ -134,15 +159,13 @@ exports.regenerateTeacherActivationCode = async (req, res) => {
 
   const activation = createActivationCode();
   try {
-    const [result] = await db.query(
-      `UPDATE Teachers
-       SET activation_code_hash = ?, activation_expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY)
-       WHERE teacher_id = ? AND password IS NULL`,
-      [activation.hash, teacherId]
+    const [teachers] = await db.query(
+      'SELECT teacher_id, name, username, email FROM Teachers WHERE teacher_id = ? AND password IS NULL',
+      [teacherId]
     );
-    if (result.affectedRows === 0) {
-      const [rows] = await db.query('SELECT teacher_id FROM Teachers WHERE teacher_id = ?', [teacherId]);
-      if (rows.length === 0) {
+    if (teachers.length === 0) {
+      const [existingTeachers] = await db.query('SELECT teacher_id FROM Teachers WHERE teacher_id = ?', [teacherId]);
+      if (existingTeachers.length === 0) {
         return res.status(404).json({ success: false, message: 'Teacher not found.' });
       }
       return res.status(409).json({
@@ -151,9 +174,40 @@ exports.regenerateTeacherActivationCode = async (req, res) => {
       });
     }
 
+    const teacher = teachers[0];
+    const [result] = await db.query(
+      `UPDATE Teachers
+       SET activation_code_hash = ?, activation_expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY)
+       WHERE teacher_id = ? AND password IS NULL`,
+      [activation.hash, teacherId]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'This teacher does not have a pending account to activate.'
+      });
+    }
+    try {
+      await sendActivationEmail({
+        email: teacher.email,
+        name: teacher.name,
+        username: teacher.username,
+        role: 'teacher',
+        activationCode: activation.code
+      });
+    } catch (emailError) {
+      console.error('Unable to email teacher activation code:', emailError.message);
+      return res.status(502).json({
+        success: false,
+        activationCodeUpdated: true,
+        message: 'The new code was created, but its email could not be sent. Check Gmail settings; the code is shown so you can share it manually.',
+        activation_code: activation.code
+      });
+    }
+
     res.json({
       success: true,
-      message: 'New activation code created. Share it privately; it expires in 7 days.',
+      message: 'New activation code created and emailed. It expires in 7 days.',
       activation_code: activation.code
     });
   } catch (error) {
@@ -213,23 +267,41 @@ exports.createStudent = async (req, res) => {
       [studentResult.insertId, cleanName, cleanEmail, activation.hash]
     );
     await connection.commit();
+    const student = {
+      student_id: studentResult.insertId,
+      student_code: cleanStudentCode,
+      name: cleanName,
+      name_myanmar: cleanMyanmarName,
+      email: cleanEmail,
+      username: cleanUsername,
+      academic_year: cleanAcademicYear,
+      semester: cleanSemester,
+      account_created_at: null,
+      account_student_id: studentResult.insertId,
+      activation_code: activation.code
+    };
+    try {
+      await sendActivationEmail({
+        email: cleanEmail,
+        name: cleanName,
+        studentCode: cleanStudentCode,
+        role: 'student',
+        activationCode: activation.code
+      });
+    } catch (emailError) {
+      console.error('Unable to email student activation code:', emailError.message);
+      return res.status(502).json({
+        success: false,
+        accountCreated: true,
+        message: 'Student was added, but the activation email could not be sent. Check Gmail settings; the code is shown so you can share it manually.',
+        student
+      });
+    }
 
     res.status(201).json({
       success: true,
-      message: 'Student added. Share the activation code with the student privately. It expires in 7 days.',
-      student: {
-        student_id: studentResult.insertId,
-        student_code: cleanStudentCode,
-        name: cleanName,
-        name_myanmar: cleanMyanmarName,
-        email: cleanEmail,
-        username: cleanUsername,
-        academic_year: cleanAcademicYear,
-        semester: cleanSemester,
-        account_created_at: null,
-        account_student_id: studentResult.insertId,
-        activation_code: activation.code
-      }
+      message: 'Student added. The activation code was emailed; it expires in 7 days.',
+      student
     });
   } catch (error) {
     if (connection) await connection.rollback();
@@ -254,18 +326,19 @@ exports.regenerateStudentActivationCode = async (req, res) => {
 
   const activation = createActivationCode();
   try {
-    const [result] = await db.query(
-      `UPDATE StudentAccounts
-       SET activation_code_hash = ?, activation_expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY)
-       WHERE student_id = ? AND password IS NULL`,
-      [activation.hash, studentId]
+    const [students] = await db.query(
+      `SELECT accounts.student_id, accounts.name, accounts.email, students.student_code
+       FROM StudentAccounts accounts
+       JOIN Students students ON students.student_id = accounts.student_id
+       WHERE accounts.student_id = ? AND accounts.password IS NULL`,
+      [studentId]
     );
-    if (result.affectedRows === 0) {
-      const [rows] = await db.query(
+    if (students.length === 0) {
+      const [existingStudents] = await db.query(
         'SELECT student_id FROM Students WHERE student_id = ?',
         [studentId]
       );
-      if (rows.length === 0) {
+      if (existingStudents.length === 0) {
         return res.status(404).json({ success: false, message: 'Student not found.' });
       }
       return res.status(409).json({
@@ -274,9 +347,40 @@ exports.regenerateStudentActivationCode = async (req, res) => {
       });
     }
 
+    const student = students[0];
+    const [result] = await db.query(
+      `UPDATE StudentAccounts
+       SET activation_code_hash = ?, activation_expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY)
+       WHERE student_id = ? AND password IS NULL`,
+      [activation.hash, studentId]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'This student does not have a pending account to activate.'
+      });
+    }
+    try {
+      await sendActivationEmail({
+        email: student.email,
+        name: student.name,
+        studentCode: student.student_code,
+        role: 'student',
+        activationCode: activation.code
+      });
+    } catch (emailError) {
+      console.error('Unable to email student activation code:', emailError.message);
+      return res.status(502).json({
+        success: false,
+        activationCodeUpdated: true,
+        message: 'The new code was created, but its email could not be sent. Check Gmail settings; the code is shown so you can share it manually.',
+        activation_code: activation.code
+      });
+    }
+
     res.json({
       success: true,
-      message: 'New activation code created. Share it with the student privately; it expires in 7 days.',
+      message: 'New activation code created and emailed. It expires in 7 days.',
       activation_code: activation.code
     });
   } catch (error) {

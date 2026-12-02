@@ -145,7 +145,23 @@ function AdminPanel({ admin }) {
         body: JSON.stringify(form)
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Unable to register student.');
+      if (!response.ok) {
+        if (data.accountCreated && data.student) {
+          setCredentials({ ...data.student, role: 'student' });
+          setForm(emptyForm);
+          setFeedback({ success: false, message: data.message });
+          try {
+            setStudents(await fetchStudents(admin.token));
+          } catch (error) {
+            setFeedback({
+              success: false,
+              message: `${data.message} Student list refresh failed: ${error.message}`
+            });
+          }
+          return;
+        }
+        throw new Error(data.message || 'Unable to register student.');
+      }
 
       setCredentials({ ...data.student, role: 'student' });
       setForm(emptyForm);
@@ -180,7 +196,23 @@ function AdminPanel({ admin }) {
         body: JSON.stringify(teacherForm)
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Unable to register teacher.');
+      if (!response.ok) {
+        if (data.accountCreated && data.teacher) {
+          setCredentials({ ...data.teacher, role: 'teacher' });
+          setTeacherForm(emptyTeacherForm);
+          setFeedback({ success: false, message: data.message });
+          try {
+            setTeachers(await fetchTeachers(admin.token));
+          } catch (error) {
+            setFeedback({
+              success: false,
+              message: `${data.message} Teacher list refresh failed: ${error.message}`
+            });
+          }
+          return;
+        }
+        throw new Error(data.message || 'Unable to register teacher.');
+      }
 
       setCredentials({ ...data.teacher, role: 'teacher' });
       setTeacherForm(emptyTeacherForm);
@@ -213,7 +245,19 @@ function AdminPanel({ admin }) {
         }
       );
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Unable to create an activation code.');
+      if (!response.ok) {
+        if (data.activationCodeUpdated && data.activation_code) {
+          setCredentials({
+            role: 'teacher',
+            username: teacher.username,
+            email: teacher.email,
+            activation_code: data.activation_code
+          });
+          setFeedback({ success: false, message: data.message });
+          return;
+        }
+        throw new Error(data.message || 'Unable to create an activation code.');
+      }
       setCredentials({
         role: 'teacher',
         username: teacher.username,
@@ -241,7 +285,19 @@ function AdminPanel({ admin }) {
         }
       );
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Unable to create an activation code.');
+      if (!response.ok) {
+        if (data.activationCodeUpdated && data.activation_code) {
+          setCredentials({
+            role: 'student',
+            student_code: student.student_code,
+            email: student.email,
+            activation_code: data.activation_code
+          });
+          setFeedback({ success: false, message: data.message });
+          return;
+        }
+        throw new Error(data.message || 'Unable to create an activation code.');
+      }
       setCredentials({
         role: 'student',
         student_code: student.student_code,
