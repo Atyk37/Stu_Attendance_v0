@@ -76,6 +76,8 @@ Enter the MySQL password when prompted. This creates the `attendance_system` dat
 For an existing database, do not rerun the schema because it drops existing tables and data. Back up the database, then apply the missing columns once in MySQL:
 
 ```sql
+USE attendance_system;
+
 ALTER TABLE Students
     ADD COLUMN academic_year VARCHAR(20) NULL,
     ADD COLUMN semester VARCHAR(30) NULL;
@@ -85,9 +87,25 @@ ALTER TABLE StudentAccounts
     ADD COLUMN activation_code_hash CHAR(64) NULL,
     ADD COLUMN activation_expires_at DATETIME NULL,
     ADD COLUMN activated_at DATETIME NULL;
+
+ALTER TABLE Teachers
+    MODIFY COLUMN password VARCHAR(255) NULL,
+    ADD COLUMN username VARCHAR(50) NULL,
+    ADD COLUMN activation_code_hash CHAR(64) NULL,
+    ADD COLUMN activation_expires_at DATETIME NULL,
+    ADD COLUMN activated_at DATETIME NULL;
+
+UPDATE Teachers
+SET username = CONCAT('teacher', teacher_id)
+WHERE username IS NULL OR TRIM(username) = '';
+
+ALTER TABLE Teachers
+    MODIFY COLUMN username VARCHAR(50) NOT NULL,
+    ADD UNIQUE KEY uq_teachers_username (username);
 ```
 
 Existing student rows remain unassigned until an admin sets their study year and semester in the student editor.
+Existing teacher accounts with passwords remain usable. Newly registered teachers must activate their accounts using a code issued by an admin.
 
 ## 6. Test the database connection
 
@@ -136,9 +154,9 @@ Open the Vite URL shown in the terminal, normally `http://localhost:5173`.
 1. Sign in as **Admin** with the credentials created in step 7.
 2. Register students from the admin dashboard and assign their study year and semester. Use the roster’s **Edit** and **Delete** actions to maintain their details. Deleting a student also permanently removes their enrollments and attendance records.
 3. At semester end, filter the cohort by study year and semester in **Advance a student cohort** and advance all matching students together. Their previous class and attendance records remain unchanged.
-4. Give the student their email, student code, and initial password privately.
-5. Students choose **Student**, then sign in with those details. They cannot create their own accounts.
-6. Choose **Teacher** to create an account, create and select a course, add all roster students matching that course’s study year and semester (or add one matching student by code), and open an attendance session.
+4. Give students their email, student code, and activation code privately. Give teachers their name, username, email, and activation code privately. Activation codes expire in 7 days and can be reissued from the admin dashboard.
+5. Students and teachers choose their role, select **Have an activation code? Activate your account**, and choose their own password. After activation, they sign in with their email and password; students also enter their student code.
+6. Teachers can then create and select a course, add all roster students matching that course’s study year and semester (or add one matching student by code), and open an attendance session.
 7. Give the six-digit attendance code to students so they can submit attendance.
 8. Return to Teacher mode to view the monthly attendance report.
 

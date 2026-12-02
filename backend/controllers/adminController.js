@@ -61,6 +61,107 @@ exports.getStudents = async (_req, res) => {
   }
 };
 
+exports.getTeachers = async (_req, res) => {
+  try {
+    const [teachers] = await db.query(
+      `SELECT teacher_id, name, username, email, created_at,
+              CASE WHEN password IS NOT NULL
+                   THEN COALESCE(activated_at, created_at)
+                   ELSE NULL
+              END AS account_created_at
+       FROM Teachers
+       ORDER BY name, email`
+    );
+    res.json({ success: true, teachers });
+  } catch (error) {
+    console.error('Unable to load teacher roster:', error);
+    res.status(500).json({ success: false, message: 'Unable to load teachers right now.' });
+  }
+};
+
+exports.createTeacher = async (req, res) => {
+  const { name, username, email } = req.body || {};
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const cleanUsername = typeof username === 'string' ? username.trim() : '';
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!cleanName || !cleanUsername || !cleanEmail) {
+    return res.status(400).json({ success: false, message: 'Name, username, and email are required.' });
+  }
+  if (cleanName.length > 100 || cleanUsername.length > 50 || cleanEmail.length > 100) {
+    return res.status(400).json({
+      success: false,
+      message: 'Name and email must be at most 100 characters, and username at most 50 characters.'
+    });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+  }
+
+  const activation = createActivationCode();
+  try {
+    const [result] = await db.query(
+      `INSERT INTO Teachers
+         (name, username, email, password, activation_code_hash, activation_expires_at)
+       VALUES (?, ?, ?, NULL, ?, DATE_ADD(NOW(), INTERVAL 7 DAY))`,
+      [cleanName, cleanUsername, cleanEmail, activation.hash]
+    );
+    res.status(201).json({
+      success: true,
+      message: 'Teacher added. Share the activation code privately. It expires in 7 days.',
+      teacher: {
+        teacher_id: result.insertId,
+        name: cleanName,
+        username: cleanUsername,
+        email: cleanEmail,
+        account_created_at: null,
+        activation_code: activation.code
+      }
+    });
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ success: false, message: 'A teacher with this email or username already exists.' });
+    }
+    console.error('Unable to register teacher:', error);
+    res.status(500).json({ success: false, message: 'Unable to register teacher right now.' });
+  }
+};
+
+exports.regenerateTeacherActivationCode = async (req, res) => {
+  const teacherId = Number(req.params.teacherId);
+  if (!Number.isSafeInteger(teacherId) || teacherId < 1) {
+    return res.status(400).json({ success: false, message: 'A valid teacher ID is required.' });
+  }
+
+  const activation = createActivationCode();
+  try {
+    const [result] = await db.query(
+      `UPDATE Teachers
+       SET activation_code_hash = ?, activation_expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY)
+       WHERE teacher_id = ? AND password IS NULL`,
+      [activation.hash, teacherId]
+    );
+    if (result.affectedRows === 0) {
+      const [rows] = await db.query('SELECT teacher_id FROM Teachers WHERE teacher_id = ?', [teacherId]);
+      if (rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Teacher not found.' });
+      }
+      return res.status(409).json({
+        success: false,
+        message: 'This teacher does not have a pending account to activate.'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'New activation code created. Share it privately; it expires in 7 days.',
+      activation_code: activation.code
+    });
+  } catch (error) {
+    console.error('Unable to create teacher activation code:', error);
+    res.status(500).json({ success: false, message: 'Unable to create an activation code right now.' });
+  }
+};
+
 exports.createStudent = async (req, res) => {
   const {
     name,

@@ -1,41 +1,115 @@
 const db = require('../config/db');
 const { hashPassword, verifyPassword } = require('../utils/password');
+const { createHash, timingSafeEqual } = require('crypto');
 
 const generateSessionCode = () => Math.floor(100000 + Math.random() * 900000).toString();
 const semesterNames = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 const studyYears = ['First Year', 'Second Year', 'Third Year', 'Fourth Year', 'Final Year'];
 
 exports.signup = async (req, res) => {
-  const { name, email, password } = req.body;
-  const normalizedEmail = email?.trim().toLowerCase();
+  const { email, activation_code: activationCode, password } = req.body || {};
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const normalizedActivationCode = typeof activationCode === 'string'
+    ? activationCode.trim().toLowerCase()
+    : '';
 
-  if (!name?.trim() || !normalizedEmail || !password) {
-    return res.status(400).json({ success: false, message: 'Name, email, and password are required.' });
+  if (!normalizedEmail || !normalizedActivationCode || typeof password !== 'string' || !password) {
+    return res.status(400).json({
+      success: false,
+      message: 'Email, activation code, and password are required.'
+    });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
   }
   if (password.length < 6) {
     return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
   }
+  if (!/^[a-f0-9]{32}$/.test(normalizedActivationCode)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Teacher details or activation code are invalid or expired. Ask your admin for a new code.'
+    });
+  }
+
+  const activationHash = createHash('sha256').update(normalizedActivationCode).digest();
+  let connection;
   try {
-    const [result] = await db.query(
-      'INSERT INTO Teachers (name, email, password) VALUES (?, ?, ?)',
-      [name.trim(), normalizedEmail, await hashPassword(password)]
+    const hashedPassword = await hashPassword(password);
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT teacher_id, name, username, email, activation_code_hash
+       FROM Teachers
+       WHERE email = ? AND password IS NULL AND activation_expires_at > NOW()
+       FOR UPDATE`,
+      [normalizedEmail]
     );
-    res.status(201).json({ success: true, teacher: { teacher_id: result.insertId, name: name.trim(), email: normalizedEmail } });
+    const teacher = rows[0];
+    if (!teacher || !teacher.activation_code_hash) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Teacher details or activation code are invalid or expired. Ask your admin for a new code.'
+      });
+    }
+
+    const storedHash = Buffer.from(teacher.activation_code_hash, 'hex');
+    if (storedHash.length !== activationHash.length || !timingSafeEqual(storedHash, activationHash)) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Teacher details or activation code are invalid or expired. Ask your admin for a new code.'
+      });
+    }
+
+    await connection.query(
+      `UPDATE Teachers
+       SET password = ?, activated_at = NOW(),
+           activation_code_hash = NULL, activation_expires_at = NULL
+       WHERE teacher_id = ? AND password IS NULL`,
+      [hashedPassword, teacher.teacher_id]
+    );
+    await connection.commit();
+    res.status(201).json({
+      success: true,
+      message: 'Account activated. Sign in with your email and password.',
+      teacher: {
+        teacher_id: teacher.teacher_id,
+        name: teacher.name,
+        username: teacher.username,
+        email: teacher.email
+      }
+    });
   } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
-    res.status(500).json({ success: false, message: err.message });
+    if (connection) await connection.rollback();
+    console.error('Teacher account activation failed:', err);
+    res.status(500).json({ success: false, message: 'Unable to activate the account right now.' });
+  } finally {
+    if (connection) connection.release();
   }
 };
 
 exports.login = async (req, res) => {
-  const { email, password } = req.body;
-  const normalizedEmail = email?.trim().toLowerCase();
+  const { email, password } = req.body || {};
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!normalizedEmail || typeof password !== 'string' || !password) {
+    return res.status(400).json({ success: false, message: 'Email and password are required.' });
+  }
   try {
-    const [rows] = await db.query('SELECT teacher_id, name, email, password FROM Teachers WHERE email = ?', [normalizedEmail]);
+    const [rows] = await db.query(
+      'SELECT teacher_id, name, username, email, password FROM Teachers WHERE email = ?',
+      [normalizedEmail]
+    );
     if (rows.length === 0 || !(await verifyPassword(password, rows[0].password))) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
-    const teacher = { teacher_id: rows[0].teacher_id, name: rows[0].name, email: rows[0].email };
+    const teacher = {
+      teacher_id: rows[0].teacher_id,
+      name: rows[0].name,
+      username: rows[0].username,
+      email: rows[0].email
+    };
     if (!rows[0].password.startsWith('scrypt:')) {
       await db.query('UPDATE Teachers SET password = ? WHERE teacher_id = ?', [await hashPassword(password), teacher.teacher_id]);
     }
@@ -185,7 +259,10 @@ exports.closeSession = async (req, res) => {
 
 exports.getProfile = async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT teacher_id, name, email, created_at FROM Teachers WHERE teacher_id = ?', [req.params.teacherId]);
+    const [rows] = await db.query(
+      'SELECT teacher_id, name, username, email, created_at FROM Teachers WHERE teacher_id = ?',
+      [req.params.teacherId]
+    );
     if (rows.length === 0) return res.status(404).json({ error: 'Teacher profile not found.' });
     res.json(rows[0]);
   } catch (err) {
@@ -198,7 +275,10 @@ exports.updateProfile = async (req, res) => {
   if (!name?.trim()) return res.status(400).json({ error: 'Name is required.' });
   try {
     await db.query('UPDATE Teachers SET name = ? WHERE teacher_id = ?', [name.trim(), req.params.teacherId]);
-    const [rows] = await db.query('SELECT teacher_id, name, email, created_at FROM Teachers WHERE teacher_id = ?', [req.params.teacherId]);
+    const [rows] = await db.query(
+      'SELECT teacher_id, name, username, email, created_at FROM Teachers WHERE teacher_id = ?',
+      [req.params.teacherId]
+    );
     res.json({ success: true, teacher: rows[0] });
   } catch (err) {
     res.status(err.code === 'ER_DUP_ENTRY' ? 409 : 500).json({ error: err.code === 'ER_DUP_ENTRY' ? 'That email is already in use.' : err.message });

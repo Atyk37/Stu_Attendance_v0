@@ -29,7 +29,7 @@ function readStoredUser() {
 function LoginPage({ onAuthenticated, adminLogin }) {
   const [role, setRole] = useState(adminLogin ? 'admin' : 'student');
   const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ name: '', email: '', student_code: '', activation_code: '', password: '' });
+  const [form, setForm] = useState({ email: '', student_code: '', activation_code: '', password: '' });
   const [feedback, setFeedback] = useState(null);
   const isSignup = mode === 'signup' && (role === 'teacher' || role === 'student');
 
@@ -67,12 +67,10 @@ function LoginPage({ onAuthenticated, adminLogin }) {
 
       if (isSignup) {
         setMode('login');
-        setForm({ ...form, name: '', activation_code: '', password: '' });
+        setForm({ ...form, activation_code: '', password: '' });
         setFeedback({
           success: true,
-          message: role === 'student'
-            ? 'Account activated. Sign in to continue.'
-            : 'Account created. Sign in to continue.'
+          message: 'Account activated. Sign in to continue.'
         });
         return;
       }
@@ -95,11 +93,11 @@ function LoginPage({ onAuthenticated, adminLogin }) {
   return (
     <section className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h3 className="text-2xl font-bold text-slate-800">
-        {isSignup && role === 'student' ? 'Activate your account' : isSignup ? 'Create your account' : 'Sign in'}
+        {isSignup ? 'Activate your account' : 'Sign in'}
       </h3>
       <p className="mt-2 text-sm text-slate-600">
-        {isSignup && role === 'student'
-          ? 'Enter the details and one-time code provided by your school admin, then choose a password.'
+        {isSignup
+          ? 'Enter the email and one-time code provided by your school admin, then choose a password.'
           : 'Use your account details to open your attendance portal.'}
       </p>
       <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
@@ -119,19 +117,6 @@ function LoginPage({ onAuthenticated, adminLogin }) {
               <option value="teacher">Teacher</option>
             </select>
           </label>
-        )}
-
-        {isSignup && role === 'teacher' && (
-          <input
-            type="text"
-            placeholder="Full name"
-            aria-label="Full name"
-            autoComplete="name"
-            value={form.name}
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
-            required
-            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          />
         )}
 
         <input
@@ -158,7 +143,7 @@ function LoginPage({ onAuthenticated, adminLogin }) {
           />
         )}
 
-        {isSignup && role === 'student' && (
+        {isSignup && (
           <input
             type="text"
             placeholder="One-time activation code"
@@ -187,7 +172,7 @@ function LoginPage({ onAuthenticated, adminLogin }) {
           type="submit"
           className="mt-1 rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800"
         >
-          {isSignup && role === 'student' ? 'Activate Account' : isSignup ? 'Create Account' : 'Log In'}
+          {isSignup ? 'Activate Account' : 'Log In'}
         </button>
       </form>
 
@@ -208,10 +193,10 @@ function LoginPage({ onAuthenticated, adminLogin }) {
         >
           {isSignup
             ? 'Already have an account? Sign in'
-            : role === 'student' ? 'Have an activation code? Activate your account' : 'Need an account? Sign up'}
+            : 'Have an activation code? Activate your account'}
         </button>
       )}
-      {role === 'student' && (
+      {(role === 'student' || role === 'teacher') && (
         <p className="mt-4 text-sm text-slate-500">
           {isSignup
             ? 'No activation code? Contact your school admin.'

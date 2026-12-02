@@ -10,6 +10,7 @@ const emptyForm = {
   academic_year: 'First Year',
   semester: 'Semester I'
 };
+const emptyTeacherForm = { name: '', username: '', email: '' };
 
 const semestersByYear = {
   'First Year': ['Semester I', 'Semester II'],
@@ -39,9 +40,20 @@ async function fetchStudents(token) {
   return data.students;
 }
 
+async function fetchTeachers(token) {
+  const response = await fetch(`${API_BASE_URL}/api/admin/teachers`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Unable to load teachers.');
+  return data.teachers;
+}
+
 function AdminPanel({ admin }) {
   const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
   const [form, setForm] = useState(emptyForm);
+  const [teacherForm, setTeacherForm] = useState(emptyTeacherForm);
   const [editingStudent, setEditingStudent] = useState(null);
   const [editForm, setEditForm] = useState(emptyForm);
   const [search, setSearch] = useState('');
@@ -52,6 +64,7 @@ function AdminPanel({ admin }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [studentActionId, setStudentActionId] = useState(null);
+  const [teacherActionId, setTeacherActionId] = useState(null);
   const [promotionCohort, setPromotionCohort] = useState({
     academic_year: 'First Year',
     semester: 'Semester I'
@@ -68,9 +81,12 @@ function AdminPanel({ admin }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetchStudents(admin.token)
-      .then((list) => {
-        if (active) setStudents(list);
+    Promise.all([fetchStudents(admin.token), fetchTeachers(admin.token)])
+      .then(([studentList, teacherList]) => {
+        if (active) {
+          setStudents(studentList);
+          setTeachers(teacherList);
+        }
       })
       .catch((error) => {
         if (active) setFeedback({ success: false, message: error.message });
@@ -131,7 +147,7 @@ function AdminPanel({ admin }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Unable to register student.');
 
-      setCredentials(data.student);
+      setCredentials({ ...data.student, role: 'student' });
       setForm(emptyForm);
       setFeedback({ success: true, message: data.message });
       try {
@@ -146,6 +162,69 @@ function AdminPanel({ admin }) {
       setFeedback({ success: false, message: error.message });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTeacherSubmit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    setCredentials(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/teachers`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${admin.token}`
+        },
+        body: JSON.stringify(teacherForm)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to register teacher.');
+
+      setCredentials({ ...data.teacher, role: 'teacher' });
+      setTeacherForm(emptyTeacherForm);
+      setFeedback({ success: true, message: data.message });
+      try {
+        setTeachers(await fetchTeachers(admin.token));
+      } catch (error) {
+        setFeedback({
+          success: true,
+          message: `Teacher registered, but the roster could not be refreshed: ${error.message}`
+        });
+      }
+    } catch (error) {
+      setFeedback({ success: false, message: error.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRegenerateTeacherActivationCode = async (teacher) => {
+    setTeacherActionId(teacher.teacher_id);
+    setFeedback(null);
+    setCredentials(null);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/teachers/${teacher.teacher_id}/activation-code`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${admin.token}` }
+        }
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to create an activation code.');
+      setCredentials({
+        role: 'teacher',
+        username: teacher.username,
+        email: teacher.email,
+        activation_code: data.activation_code
+      });
+      setFeedback({ success: true, message: data.message });
+    } catch (error) {
+      setFeedback({ success: false, message: error.message });
+    } finally {
+      setTeacherActionId(null);
     }
   };
 
@@ -164,6 +243,7 @@ function AdminPanel({ admin }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Unable to create an activation code.');
       setCredentials({
+        role: 'student',
         student_code: student.student_code,
         email: student.email,
         activation_code: data.activation_code
@@ -348,9 +428,9 @@ function AdminPanel({ admin }) {
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-blue-200">Administration</p>
-            <h3 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Student management</h3>
+            <h3 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Student and teacher management</h3>
             <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100 sm:text-base">
-              Welcome back, {admin.name}. Manage student records, account access, and academic progress from one place.
+              Welcome back, {admin.name}. Manage student records, teacher access, and academic progress from one place.
             </p>
           </div>
           <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
@@ -391,6 +471,60 @@ function AdminPanel({ admin }) {
       )}
 
       <div className="grid items-stretch gap-6 xl:grid-cols-2">
+        <section className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+          <div className="mb-6 flex items-start gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-lg font-bold text-emerald-700">+</span>
+            <div>
+              <h4 className="text-xl font-bold text-slate-900">Add a teacher</h4>
+              <p className="mt-1 text-sm leading-5 text-slate-500">Create a teacher account and give them a one-time activation code.</p>
+            </div>
+          </div>
+          <form onSubmit={handleTeacherSubmit} className="grid gap-4 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+              Teacher name
+              <input
+                className={inputClass}
+                value={teacherForm.name}
+                onChange={(event) => setTeacherForm({ ...teacherForm, name: event.target.value })}
+                required
+                maxLength={100}
+                autoComplete="name"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
+              Username
+              <input
+                className={inputClass}
+                value={teacherForm.username}
+                onChange={(event) => setTeacherForm({ ...teacherForm, username: event.target.value })}
+                required
+                maxLength={50}
+                autoComplete="username"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+              Email (login)
+              <input
+                className={inputClass}
+                type="email"
+                value={teacherForm.email}
+                onChange={(event) => setTeacherForm({ ...teacherForm, email: event.target.value })}
+                required
+                autoComplete="email"
+              />
+            </label>
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              >
+                {saving ? 'Adding…' : 'Add teacher'}
+              </button>
+            </div>
+          </form>
+        </section>
+
         <section className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
           <div className="mb-6 flex items-start gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-lg font-bold text-blue-700">+</span>
@@ -457,7 +591,7 @@ function AdminPanel({ admin }) {
 
         </section>
 
-        <section className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+        <section className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7 xl:col-span-2">
           <div className="mb-6 flex items-start gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-lg font-bold text-violet-700">↗</span>
             <div>
@@ -660,6 +794,60 @@ function AdminPanel({ admin }) {
         </div>
       )}
 
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-100 px-6 py-6 sm:px-7">
+          <h4 className="text-xl font-bold text-slate-900">Teacher list</h4>
+          <p className="mt-1 text-sm text-slate-600">View teacher usernames and account activation status.</p>
+        </div>
+        {teachers.length === 0 ? (
+          <p className="px-6 py-5 text-sm text-slate-500 sm:px-7">No teachers have been added yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-6 py-3 sm:px-7">Teacher</th>
+                  <th className="px-6 py-3">Username</th>
+                  <th className="px-6 py-3">Account status</th>
+                  <th className="px-6 py-3 text-right sm:px-7">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {teachers.map((teacher) => (
+                  <tr key={teacher.teacher_id}>
+                    <td className="px-6 py-4 sm:px-7">
+                      <p className="font-semibold text-slate-900">{teacher.name}</p>
+                      <p className="text-slate-500">{teacher.email}</p>
+                    </td>
+                    <td className="px-6 py-4 text-slate-700">{teacher.username}</td>
+                    <td className="px-6 py-4">
+                      <span className={teacher.account_created_at
+                        ? 'rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700'
+                        : 'rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700'}
+                      >
+                        {teacher.account_created_at ? 'Activated' : 'Awaiting activation'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right sm:px-7">
+                      {!teacher.account_created_at && (
+                        <button
+                          type="button"
+                          onClick={() => handleRegenerateTeacherActivationCode(teacher)}
+                          disabled={teacherActionId === teacher.teacher_id}
+                          className="font-semibold text-blue-700 hover:text-blue-900 disabled:opacity-50"
+                        >
+                          {teacherActionId === teacher.teacher_id ? 'Creating…' : 'New activation code'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       {credentials && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
@@ -672,15 +860,17 @@ function AdminPanel({ admin }) {
             className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="student-activation-title"
+            aria-labelledby="account-activation-title"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Account access</p>
-                <h4 id="student-activation-title" className="mt-2 text-2xl font-bold text-slate-900">
-                  Student activation
+                <h4 id="account-activation-title" className="mt-2 text-2xl font-bold text-slate-900">
+                  {credentials.role === 'teacher' ? 'Teacher activation' : 'Student activation'}
                 </h4>
-                <p className="mt-1 text-sm text-slate-600">Share these details privately with the student.</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  Share these details privately with the {credentials.role === 'teacher' ? 'teacher' : 'student'}.
+                </p>
               </div>
               <button
                 type="button"
@@ -693,7 +883,12 @@ function AdminPanel({ admin }) {
             </div>
             <div className="mt-6 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-950">
               <p><span className="text-emerald-800">Email:</span> <strong>{credentials.email}</strong></p>
-              <p><span className="text-emerald-800">Student code:</span> <strong>{credentials.student_code}</strong></p>
+              {credentials.username && (
+                <p><span className="text-emerald-800">Username:</span> <strong>{credentials.username}</strong></p>
+              )}
+              {credentials.student_code && (
+                <p><span className="text-emerald-800">Student code:</span> <strong>{credentials.student_code}</strong></p>
+              )}
               <div>
                 <p className="text-emerald-800">One-time activation code</p>
                 <p className="mt-2 break-all rounded-xl bg-white px-4 py-3 font-mono text-lg font-bold tracking-wide">
@@ -702,7 +897,7 @@ function AdminPanel({ admin }) {
               </div>
             </div>
             <p className="mt-4 text-sm leading-6 text-slate-600">
-              The code can be used once and expires in 7 days. The student will choose their own password when activating the account.
+              The code can be used once and expires in 7 days. The {credentials.role === 'teacher' ? 'teacher' : 'student'} will choose their own password when activating the account.
             </p>
             <button
               type="button"

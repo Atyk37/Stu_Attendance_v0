@@ -17,9 +17,14 @@ SET FOREIGN_KEY_CHECKS = 1;
 CREATE TABLE Teachers (
     teacher_id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
+    username VARCHAR(50) NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    password VARCHAR(255) NULL,
+    activation_code_hash CHAR(64) NULL,
+    activation_expires_at DATETIME NULL,
+    activated_at DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_teachers_username (username)
 ) ENGINE=InnoDB;
 
 CREATE TABLE Students (
