@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../api';
 
-export default function StudentEnrollmentManager({ teacher, selectedClassId, selectedClass }) {
+export default function StudentEnrollmentManager({ teacher, selectedClassId, selectedClass, onEnrollmentChange }) {
   const [students, setStudents] = useState([]);
   const [studentCode, setStudentCode] = useState('');
   const [feedback, setFeedback] = useState(null);
@@ -33,6 +33,7 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to remove student.');
       setStudents((currentStudents) => currentStudents.filter((item) => item.student_id !== student.student_id));
+      onEnrollmentChange();
       setFeedback({ success: true, message: data.message });
     } catch (error) {
       setFeedback({ success: false, message: error.message });
@@ -51,6 +52,7 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to add student to this course.');
       setStudents((currentStudents) => [...currentStudents, data.student].sort((a, b) => a.student_code.localeCompare(b.student_code)));
+      onEnrollmentChange();
       setStudentCode('');
       setFeedback({ success: true, message: `${data.student.student_code} was added to this course.` });
     } catch (error) {
@@ -88,6 +90,7 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
         [...currentStudents, ...data.students]
           .sort((a, b) => a.student_code.localeCompare(b.student_code))
       );
+      onEnrollmentChange();
       setFeedback({ success: true, message: data.message });
     } catch (error) {
       setFeedback({ success: false, message: error.message });

@@ -1,29 +1,64 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '../api';
 
 const statusMark = { PRESENT: 'P', ABSENT: 'A' };
 
-export default function MonthlyAttendance({ teacher, selectedClassId }) {
+export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey }) {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [sheet, setSheet] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const loadedKeyRef = useRef('');
 
   useEffect(() => {
-    if (!selectedClassId) return;
-    setLoading(true);
+    if (!selectedClassId) {
+      setSheet(null);
+      setLoading(false);
+      loadedKeyRef.current = '';
+      return;
+    }
+
+    const requestKey = `${selectedClassId}:${month}`;
+    if (loadedKeyRef.current !== requestKey) setSheet(null);
     setError('');
-    fetch(`${API_BASE_URL}/api/lecturer/classes/${selectedClassId}/monthly-attendance?teacher_id=${teacher.teacher_id}&month=${month}`)
-      .then(async (response) => {
+
+    let disposed = false;
+    let requestInProgress = false;
+    const loadSheet = async () => {
+      if (requestInProgress) return;
+      requestInProgress = true;
+      if (loadedKeyRef.current !== requestKey) setLoading(true);
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/lecturer/classes/${selectedClassId}/monthly-attendance?teacher_id=${teacher.teacher_id}&month=${month}`);
         const contentType = response.headers.get('content-type') || '';
         const data = contentType.includes('application/json') ? await response.json() : { error: `Server returned HTTP ${response.status}. Restart the backend server and try again.` };
         if (!response.ok) throw new Error(data.error || 'Unable to load monthly attendance.');
-        return data;
-      })
-      .then(setSheet)
-      .catch((loadError) => setError(loadError.message))
-      .finally(() => setLoading(false));
-  }, [month, selectedClassId, teacher.teacher_id]);
+        if (!disposed) {
+          setSheet(data);
+          setError('');
+          loadedKeyRef.current = requestKey;
+        }
+      } catch (loadError) {
+        if (!disposed) setError(loadError.message);
+      } finally {
+        requestInProgress = false;
+        if (!disposed) setLoading(false);
+      }
+    };
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') loadSheet();
+    };
+
+    loadSheet();
+    const intervalId = window.setInterval(refreshWhenVisible, 10000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      disposed = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [month, refreshKey, selectedClassId, teacher.teacher_id]);
 
   if (!selectedClassId) return null;
   const days = sheet ? Array.from({ length: 22 }, (_, index) => index + 1) : [];
@@ -53,10 +88,10 @@ export default function MonthlyAttendance({ teacher, selectedClassId }) {
         </label>
       </div>
 
-      {loading && <p className="mt-4 text-sm text-slate-600">Loading monthly record...</p>}
+      {loading && <p className="mt-4 text-sm text-slate-600">{sheet ? 'Refreshing monthly record...' : 'Loading monthly record...'}</p>}
       {error && <p className="mt-4 text-sm font-bold text-red-600">{error}</p>}
 
-      {sheet && !loading && (
+      {sheet && (
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-295 w-full table-fixed border-collapse text-[12px]">
             <colgroup>

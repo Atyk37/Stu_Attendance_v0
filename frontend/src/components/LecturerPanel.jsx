@@ -47,6 +47,7 @@ export default function LecturerPanel({ teacher }) {
   const [sessionLoading, setSessionLoading] = useState(false);
   const [searchHistoryCode, setSearchHistoryCode] = useState('');
   const [attendanceHistory, setAttendanceHistory] = useState([]);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
 
   useEffect(() => {
     const loadClasses = async () => {
@@ -260,7 +261,7 @@ export default function LecturerPanel({ teacher }) {
           {classList.length === 0 ? (
             <p className="text-sm text-slate-600">You have not created any courses yet.</p>
           ) : (
-            <div className="grid gap-3">
+            <div className="grid max-h-90 gap-3 overflow-y-auto overscroll-contain pr-1">
               {classList.map((course) => (
                 <div key={course.class_id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <span className="text-sm text-slate-700">
@@ -328,8 +329,17 @@ export default function LecturerPanel({ teacher }) {
         </div>
       )}
 
-      <StudentEnrollmentManager teacher={teacher} selectedClassId={selectedClassId} selectedClass={selectedClass} />
-      <MonthlyAttendance teacher={teacher} selectedClassId={selectedClassId} />
+      <StudentEnrollmentManager
+        teacher={teacher}
+        selectedClassId={selectedClassId}
+        selectedClass={selectedClass}
+        onEnrollmentChange={() => setAttendanceRefreshKey((key) => key + 1)}
+      />
+      <MonthlyAttendance
+        teacher={teacher}
+        selectedClassId={selectedClassId}
+        refreshKey={attendanceRefreshKey}
+      />
     </div>
   );
 }
