@@ -69,6 +69,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
     const absent = Math.max(totalStudents - present, 0);
     return { present, absent };
   });
+  const recordedSessionCount = sheet?.attendance_dates?.length || 0;
 
   return (
     <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -76,6 +77,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
         <div>
           <h3 className="text-xl font-bold text-slate-800">Monthly Attendance Record</h3>
           <p className="text-sm text-slate-600">Mark: P Present · A Absent</p>
+          <p className="text-sm text-slate-600">This month contributes up to 25% of the four-month total, based on recorded attendance dates.</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Month
@@ -100,6 +102,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
               <col className="w-47.5" />
               {days.map((day) => <col key={day} className="w-7.5" />)}
               <col className="w-16.25" />
+              <col className="w-24" />
             </colgroup>
             <thead>
               <tr className="bg-slate-100 text-slate-700">
@@ -110,10 +113,11 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
                   <th key={day} className="border border-slate-300 p-2">{day}</th>
                 ))}
                 <th rowSpan="2" className="border border-slate-300 p-2">Total</th>
+                <th rowSpan="2" className="border border-slate-300 p-2">Attendance % (of term)</th>
               </tr>
               <tr className="bg-slate-50 text-slate-700">
                 {days.map((day) => (
-                  <th key={day} className="border border-slate-300 p-2">{sheet.attendance_dates?.[day - 1] || '\u00a0'}</th>
+                  <th key={day} className="border border-slate-300 py-2 ">{sheet.attendance_dates?.[day - 1] || '\u00a0'}</th>
                 ))}
               </tr>
             </thead>
@@ -135,6 +139,11 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
                     );
                   })}
                   <td className="border border-slate-200 p-2 font-bold">{student.present_days || '-'}</td>
+                  <td className="border border-slate-200 p-2 font-bold">
+                    {recordedSessionCount
+                      ? `${((student.present_days / recordedSessionCount) * 25).toFixed(1)}%`
+                      : '-'}
+                  </td>
                 </tr>
               ))}
 
@@ -146,6 +155,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
                   </td>
                 ))}
                 <td className="border border-slate-300 p-2"></td>
+                <td className="border border-slate-300 p-2"></td>
               </tr>
               <tr className="bg-red-50 text-center font-bold text-red-700">
                 <td colSpan="3" className="border border-slate-300 p-2 text-left">Absent Students</td>
@@ -155,6 +165,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
                   </td>
                 ))}
                 <td className="border border-slate-300 p-2">{sheet.students.reduce((total, student) => total + student.absent_days, 0) || ''}</td>
+                <td className="border border-slate-300 p-2"></td>
               </tr>
             </tbody>
           </table>
