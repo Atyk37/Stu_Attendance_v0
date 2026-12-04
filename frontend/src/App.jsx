@@ -30,7 +30,6 @@ function LoginPage({ onAuthenticated, adminLogin }) {
   const [role, setRole] = useState(adminLogin ? 'admin' : 'student');
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({
-    name: '',
     email: '',
     student_code: '',
     activation_code: '',
@@ -76,7 +75,6 @@ function LoginPage({ onAuthenticated, adminLogin }) {
     const action = isSignup ? 'signup' : 'login';
     const requestBody = isSignup && role === 'teacher'
       ? {
-        name: form.name,
         email: form.email,
         activation_code: form.activation_code,
         password: form.password
@@ -107,7 +105,6 @@ function LoginPage({ onAuthenticated, adminLogin }) {
         setMode('login');
         setForm((current) => ({
           ...current,
-          name: '',
           activation_code: '',
           password: '',
           confirmPassword: ''
@@ -147,7 +144,7 @@ function LoginPage({ onAuthenticated, adminLogin }) {
         {isSignup && role === 'student'
           ? 'Enter the email and one-time code provided by your school admin, then choose a password.'
           : isSignup
-            ? 'Enter your name, email, and the one-time activation code provided by your admin, then choose a password.'
+            ? 'Enter your email and the one-time activation code provided by your admin, then choose a password.'
             : 'Use your account details to open your attendance portal.'}
       </p>
       <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
@@ -167,19 +164,6 @@ function LoginPage({ onAuthenticated, adminLogin }) {
               <option value="teacher">Teacher</option>
             </select>
           </label>
-        )}
-
-        {isSignup && role === 'teacher' && (
-          <input
-            type="text"
-            placeholder="Full name"
-            aria-label="Full name"
-            autoComplete="name"
-            value={form.name}
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
-            required
-            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          />
         )}
 
         <input
