@@ -29,14 +29,25 @@ function readStoredUser() {
 function LoginPage({ onAuthenticated, adminLogin }) {
   const [role, setRole] = useState(adminLogin ? 'admin' : 'student');
   const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ email: '', student_code: '', activation_code: '', password: '' });
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    student_code: '',
+    activation_code: '',
+    password: '',
+    confirmPassword: ''
+  });
   const [feedback, setFeedback] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const isSignup = mode === 'signup' && (role === 'teacher' || role === 'student');
 
   useEffect(() => {
     setRole(adminLogin ? 'admin' : 'student');
     setMode('login');
     setFeedback(null);
+    setShowPassword(false);
+    setShowConfirmPassword(false);
   }, [adminLogin]);
 
   const handleRoleChange = (event) => {
@@ -44,33 +55,68 @@ function LoginPage({ onAuthenticated, adminLogin }) {
     setRole(nextRole);
     setMode('login');
     setFeedback(null);
+    setForm((current) => ({ ...current, confirmPassword: '' }));
+    setShowPassword(false);
+    setShowConfirmPassword(false);
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setFeedback(null);
+    if (isSignup && form.password !== form.confirmPassword) {
+      setFeedback({ success: false, message: 'Passwords do not match.' });
+      return;
+    }
+
     const endpoint = role === 'teacher'
       ? 'lecturer'
       : role === 'student'
         ? 'student'
         : 'admin';
     const action = isSignup ? 'signup' : 'login';
+    const requestBody = isSignup && role === 'teacher'
+      ? {
+        name: form.name,
+        email: form.email,
+        activation_code: form.activation_code,
+        password: form.password
+      }
+      : isSignup
+        ? {
+          email: form.email,
+          student_code: form.student_code,
+          activation_code: form.activation_code,
+          password: form.password
+        }
+        : {
+          email: form.email,
+          ...(role === 'student' ? { student_code: form.student_code } : {}),
+          password: form.password
+        };
 
     try {
       const response = await fetch(`${API_BASE_URL}/api/${endpoint}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form)
+        body: JSON.stringify(requestBody)
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || 'Unable to sign in.');
 
       if (isSignup) {
         setMode('login');
-        setForm({ ...form, activation_code: '', password: '' });
+        setForm((current) => ({
+          ...current,
+          name: '',
+          activation_code: '',
+          password: '',
+          confirmPassword: ''
+        }));
         setFeedback({
           success: true,
-          message: 'Account activated. Sign in to continue.'
+          message: role === 'student'
+            ? 'Student account activated. Sign in to continue.'
+            : 'Teacher account activated. Sign in to continue.'
         });
         return;
       }
@@ -93,12 +139,16 @@ function LoginPage({ onAuthenticated, adminLogin }) {
   return (
     <section className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h3 className="text-2xl font-bold text-slate-800">
-        {isSignup ? 'Activate your account' : 'Sign in'}
+        {isSignup && role === 'student'
+          ? 'Activate your account'
+          : isSignup ? 'Activate your teacher account' : 'Sign in'}
       </h3>
       <p className="mt-2 text-sm text-slate-600">
-        {isSignup
+        {isSignup && role === 'student'
           ? 'Enter the email and one-time code provided by your school admin, then choose a password.'
-          : 'Use your account details to open your attendance portal.'}
+          : isSignup
+            ? 'Enter your name, email, and the one-time activation code provided by your admin, then choose a password.'
+            : 'Use your account details to open your attendance portal.'}
       </p>
       <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
         {adminLogin ? (
@@ -119,6 +169,19 @@ function LoginPage({ onAuthenticated, adminLogin }) {
           </label>
         )}
 
+        {isSignup && role === 'teacher' && (
+          <input
+            type="text"
+            placeholder="Full name"
+            aria-label="Full name"
+            autoComplete="name"
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+            required
+            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+        )}
+
         <input
           type="email"
           placeholder="Email"
@@ -133,7 +196,7 @@ function LoginPage({ onAuthenticated, adminLogin }) {
         {role === 'student' && (
           <input
             type="text"
-            placeholder="KPTMYK student code"
+            placeholder="Student Code ( eg. KPTMYK-001253 )"
             aria-label="KPTMYK student code"
             autoComplete="username"
             value={form.student_code}
@@ -147,7 +210,7 @@ function LoginPage({ onAuthenticated, adminLogin }) {
           <input
             type="text"
             placeholder="One-time activation code"
-            aria-label="One-time activation code"
+            aria-label={`${role === 'teacher' ? 'Teacher' : 'Student'} one-time activation code`}
             autoComplete="off"
             value={form.activation_code}
             onChange={(event) => setForm({ ...form, activation_code: event.target.value })}
@@ -156,17 +219,61 @@ function LoginPage({ onAuthenticated, adminLogin }) {
           />
         )}
 
-        <input
-          type="password"
-          placeholder="Password (at least 6 characters)"
-          aria-label="Password"
-          autoComplete={isSignup ? 'new-password' : 'current-password'}
-          value={form.password}
-          onChange={(event) => setForm({ ...form, password: event.target.value })}
-          minLength={isSignup ? 6 : undefined}
-          required
-          className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-        />
+        <div className="relative">
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder="Password (at least 6 characters)"
+            aria-label="Password"
+            autoComplete={isSignup ? 'new-password' : 'current-password'}
+            value={form.password}
+            onChange={(event) => setForm({ ...form, password: event.target.value })}
+            minLength={isSignup ? 6 : undefined}
+            required
+            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+              {showPassword
+                ? <><path d="M3 3l18 18" /><path d="M10.6 10.6a2 2 0 002.8 2.8" /><path d="M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.2" /><path d="M6.2 6.2C3.9 7.7 2.7 10 2.5 12c.5 1.3 2 3.5 4.4 4.9A10.6 10.6 0 0012 19c1.2 0 2.3-.2 3.3-.6" /></>
+                : <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>}
+            </svg>
+          </button>
+        </div>
+
+        {isSignup && (
+          <div className="relative">
+            <input
+              type={showConfirmPassword ? 'text' : 'password'}
+              placeholder="Confirm password"
+              aria-label="Confirm password"
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={(event) => setForm({ ...form, confirmPassword: event.target.value })}
+              minLength={6}
+              required
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((visible) => !visible)}
+              aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}
+              aria-pressed={showConfirmPassword}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+                {showConfirmPassword
+                  ? <><path d="M3 3l18 18" /><path d="M10.6 10.6a2 2 0 002.8 2.8" /><path d="M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.3 3.2" /><path d="M6.2 6.2C3.9 7.7 2.7 10 2.5 12c.5 1.3 2 3.5 4.4 4.9A10.6 10.6 0 0012 19c1.2 0 2.3-.2 3.3-.6" /></>
+                  : <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>}
+              </svg>
+            </button>
+          </div>
+        )}
 
         <button
           type="submit"
@@ -187,13 +294,18 @@ function LoginPage({ onAuthenticated, adminLogin }) {
           type="button"
           onClick={() => {
             setMode(isSignup ? 'login' : 'signup');
+            setForm((current) => ({ ...current, confirmPassword: '' }));
             setFeedback(null);
+            setShowPassword(false);
+            setShowConfirmPassword(false);
           }}
           className="mt-4 text-sm font-medium text-blue-700 underline-offset-2 hover:underline"
         >
           {isSignup
             ? 'Already have an account? Sign in'
-            : 'Have an activation code? Activate your account'}
+            : role === 'student'
+              ? 'Have an activation code? Activate your account'
+              : 'Have an activation code? Activate your teacher account'}
         </button>
       )}
       {(role === 'student' || role === 'teacher') && (
