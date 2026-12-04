@@ -350,32 +350,82 @@ export default function App() {
     changeView('login');
   };
 
+  const isStudent = user?.role === 'student';
+
   return (
     <div className="mx-auto min-h-screen w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm backdrop-blur-sm md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-slate-800 sm:text-2xl">Polytechnic University (Myeik) — Attendance Portal</h2>
-          <p className="mt-1 text-sm text-slate-600">Simple, reliable attendance management for classes.</p>
+      <header className={`rounded-2xl border border-slate-200 bg-white/95 shadow-sm backdrop-blur-sm ${
+        isStudent
+          ? 'flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5'
+          : 'flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between'
+      }`}>
+        <div className={isStudent ? 'flex min-w-0 items-center gap-3' : ''}>
+          {isStudent && (
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 text-white shadow-sm" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-6 w-6">
+                <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z" />
+                <path d="M6.5 11.5v4.2c3.4 2.7 7.6 2.7 11 0v-4.2M21 10v5" />
+              </svg>
+            </div>
+          )}
+          <div className="min-w-0">
+            {isStudent && (
+              <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-blue-700">
+                Polytechnic University (Myeik)
+              </p>
+            )}
+            <h2 className={`font-bold tracking-tight text-slate-800 ${
+              isStudent ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
+            }`}>
+              {isStudent ? 'Student attendance' : 'Polytechnic University (Myeik) — Attendance Portal'}
+            </h2>
+            {!isStudent && (
+              <p className="mt-1 text-sm text-slate-600">Simple, reliable attendance management for classes.</p>
+            )}
+          </div>
         </div>
         {user && (
-          <div className="flex flex-wrap items-center gap-3 md:justify-end">
-            <span className="text-sm font-medium text-slate-700">{user.name} · {user.role}</span>
+          <div className={`flex items-center gap-3 ${
+            isStudent
+              ? 'justify-between border-t border-slate-100 pt-3 sm:justify-end sm:border-0 sm:pt-0'
+              : 'flex-wrap md:justify-end'
+          }`}>
+            <span className={`min-w-0 truncate text-sm font-medium ${
+              isStudent ? 'text-slate-800' : 'text-slate-700'
+            }`}>
+              {isStudent ? (
+                <>
+                  <span className="block truncate font-semibold">{user.name}</span>
+                  <span className="block text-xs font-normal text-slate-500">Student account</span>
+                </>
+              ) : `${user.name} · ${user.role}`}
+            </span>
             {user.role === 'teacher'
               ? <TeacherProfile teacher={user} onLogout={handleLogout} />
               : (
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-xl bg-slate-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 ${
+                    isStudent
+                      ? 'bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-700 focus-visible:ring-slate-200'
+                      : 'bg-slate-700 text-white hover:bg-slate-800 focus-visible:ring-slate-200'
+                  }`}
                 >
-                  Log Out
+                  {isStudent && (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
+                      <path d="M10 17l5-5-5-5M15 12H3" />
+                      <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+                    </svg>
+                  )}
+                  {isStudent ? 'Log out' : 'Log Out'}
                 </button>
               )}
           </div>
         )}
       </header>
 
-      <main className="mt-7 grid gap-6">
+      <main className={isStudent ? 'mt-3 grid gap-6 sm:mt-5' : 'mt-7 grid gap-6'}>
         {viewRole === 'teacher' && user?.role === 'teacher' ? (
           <LecturerPanel teacher={user} />
         ) : viewRole === 'student' && user?.role === 'student' ? (
