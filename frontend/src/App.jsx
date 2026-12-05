@@ -352,11 +352,12 @@ export default function App() {
 
   const isStudent = user?.role === 'student';
   const isTeacher = user?.role === 'teacher';
+  const isAdmin = user?.role === 'admin';
   const isPortalUser = isStudent || isTeacher;
 
   return (
     <div className={`mx-auto min-h-screen w-full px-4 py-7 sm:px-6 lg:px-8 ${
-      isTeacher ? 'max-w-none' : 'max-w-7xl'
+      isTeacher || isAdmin ? 'max-w-none' : 'max-w-7xl'
     }`}>
       <header className={`rounded-2xl border border-slate-200 bg-white/95 shadow-sm backdrop-blur-sm ${
         isPortalUser

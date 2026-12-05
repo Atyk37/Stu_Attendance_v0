@@ -557,7 +557,7 @@ function AdminPanel({ admin }) {
   const inputClass = 'w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
   return (
-    <section className="mx-auto grid w-full max-w-7xl gap-6 lg:gap-8">
+    <section className="grid w-full gap-6 lg:gap-8">
       <header className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-6 text-white shadow-xl shadow-blue-950/10 sm:p-8">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
