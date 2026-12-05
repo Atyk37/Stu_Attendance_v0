@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import LecturerPanel from './components/LecturerPanel';
 import StudentPanel from './components/StudentPanel';
-import TeacherProfile from './components/TeacherProfile';
+import AccountProfile from './components/AccountProfile';
 import AdminPanel from './components/AdminPanel';
 import { API_BASE_URL } from './api';
 
@@ -351,16 +351,20 @@ export default function App() {
   };
 
   const isStudent = user?.role === 'student';
+  const isTeacher = user?.role === 'teacher';
+  const isPortalUser = isStudent || isTeacher;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+    <div className={`mx-auto min-h-screen w-full px-4 py-7 sm:px-6 lg:px-8 ${
+      isTeacher ? 'max-w-none' : 'max-w-7xl'
+    }`}>
       <header className={`rounded-2xl border border-slate-200 bg-white/95 shadow-sm backdrop-blur-sm ${
-        isStudent
+        isPortalUser
           ? 'flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5'
           : 'flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between'
       }`}>
-        <div className={isStudent ? 'flex min-w-0 items-center gap-3' : ''}>
-          {isStudent && (
+        <div className={isPortalUser ? 'flex min-w-0 items-center gap-3' : ''}>
+          {isPortalUser && (
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 text-white shadow-sm" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-6 w-6">
                 <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z" />
@@ -369,63 +373,57 @@ export default function App() {
             </div>
           )}
           <div className="min-w-0">
-            {isStudent && (
+            {isPortalUser && (
               <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-blue-700">
                 Polytechnic University (Myeik)
               </p>
             )}
             <h2 className={`font-bold tracking-tight text-slate-800 ${
-              isStudent ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
+              isPortalUser ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
             }`}>
-              {isStudent ? 'Student attendance' : 'Polytechnic University (Myeik) — Attendance Portal'}
+              {isStudent
+                ? 'Student attendance'
+                : isTeacher ? 'Teacher portal' : 'Polytechnic University (Myeik) — Attendance Portal'}
             </h2>
-            {!isStudent && (
+            {!isPortalUser && (
               <p className="mt-1 text-sm text-slate-600">Simple, reliable attendance management for classes.</p>
             )}
           </div>
         </div>
         {user && (
           <div className={`flex items-center gap-3 ${
-            isStudent
+            isPortalUser
               ? 'justify-between border-t border-slate-100 pt-3 sm:justify-end sm:border-0 sm:pt-0'
               : 'flex-wrap md:justify-end'
           }`}>
             <span className={`min-w-0 truncate text-sm font-medium ${
-              isStudent ? 'text-slate-800' : 'text-slate-700'
+              isPortalUser ? 'text-slate-800' : 'text-slate-700'
             }`}>
-              {isStudent ? (
+              {isPortalUser ? (
                 <>
                   <span className="block truncate font-semibold">{user.name}</span>
-                  <span className="block text-xs font-normal text-slate-500">Student account</span>
+                  <span className="block text-xs font-normal text-slate-500">
+                    {isStudent ? 'Student account' : 'Teacher account'}
+                  </span>
                 </>
               ) : `${user.name} · ${user.role}`}
             </span>
-            {user.role === 'teacher'
-              ? <TeacherProfile teacher={user} onLogout={handleLogout} />
+            {user.role === 'teacher' || user.role === 'student'
+              ? <AccountProfile user={user} onLogout={handleLogout} />
               : (
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 ${
-                    isStudent
-                      ? 'bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-700 focus-visible:ring-slate-200'
-                      : 'bg-slate-700 text-white hover:bg-slate-800 focus-visible:ring-slate-200'
-                  }`}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-slate-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
                 >
-                  {isStudent && (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
-                      <path d="M10 17l5-5-5-5M15 12H3" />
-                      <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
-                    </svg>
-                  )}
-                  {isStudent ? 'Log out' : 'Log Out'}
+                  Log Out
                 </button>
               )}
           </div>
         )}
       </header>
 
-      <main className={isStudent ? 'mt-3 grid gap-6 sm:mt-5' : 'mt-7 grid gap-6'}>
+      <main className={isStudent || isTeacher ? 'mt-3 grid gap-4 sm:mt-5 sm:gap-6' : 'mt-7 grid gap-6'}>
         {viewRole === 'teacher' && user?.role === 'teacher' ? (
           <LecturerPanel teacher={user} />
         ) : viewRole === 'student' && user?.role === 'student' ? (

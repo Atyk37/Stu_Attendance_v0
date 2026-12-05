@@ -72,20 +72,20 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
   const recordedSessionCount = sheet?.attendance_dates?.length || 0;
 
   return (
-    <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:mt-8 sm:p-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h3 className="text-xl font-bold text-slate-800">Monthly Attendance Record</h3>
+          <h3 className="text-lg font-bold text-slate-800 sm:text-xl">Monthly Attendance Record</h3>
           <p className="text-sm text-slate-600">Mark: P Present · A Absent</p>
-          <p className="text-sm text-slate-600">This month contributes up to 25% of the four-month total, based on recorded attendance dates.</p>
+          <p className="text-sm leading-5 text-slate-600">This month contributes up to 25% of the four-month total, based on recorded attendance dates.</p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+        <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-slate-700 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
           Month
           <input
             type="month"
             value={month}
             onChange={(event) => setMonth(event.target.value)}
-            className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="min-h-11 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-base text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:w-auto sm:text-sm"
           />
         </label>
       </div>
@@ -94,7 +94,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
       {error && <p className="mt-4 text-sm font-bold text-red-600">{error}</p>}
 
       {sheet && (
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 max-w-full overflow-x-auto overscroll-x-contain">
           <table className="min-w-295 w-full table-fixed border-collapse text-[12px]">
             <colgroup>
               <col className="w-10.5" />

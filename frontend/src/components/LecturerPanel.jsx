@@ -180,19 +180,19 @@ export default function LecturerPanel({ teacher }) {
   };
 
   return (
-    <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
-      <h3 className="mb-5 text-2xl font-bold text-slate-800">Lecturer Session Controller</h3>
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-sm sm:p-5">
+      <h3 className="mb-4 text-xl font-bold text-slate-800 sm:mb-5 sm:text-2xl">Lecturer Session Controller</h3>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="mb-4 text-xl font-bold text-slate-800">Create Your Course</h3>
+      <div className="grid min-w-0 gap-4 md:grid-cols-2 sm:gap-5">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h3 className="mb-4 text-lg font-bold text-slate-800 sm:text-xl">Create Your Course</h3>
           <form onSubmit={handleCreateCourse} className="grid gap-3">
             <input
               type="text"
               placeholder="Course code (e.g. CST-4301)"
               value={courseForm.course_code}
               onChange={(e) => setCourseForm({ ...courseForm, course_code: e.target.value })}
-              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="min-h-12 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-base outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             />
             <input
@@ -200,7 +200,7 @@ export default function LecturerPanel({ teacher }) {
               placeholder="Course name"
               value={courseForm.course_name}
               onChange={(e) => setCourseForm({ ...courseForm, course_name: e.target.value })}
-              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="min-h-12 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-base outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             />
             <label className="grid gap-1 text-sm font-medium text-slate-700">
@@ -212,7 +212,7 @@ export default function LecturerPanel({ teacher }) {
                   academic_year: e.target.value,
                   semester: getSemestersForYear(e.target.value)[0].label
                 })}
-                className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="min-h-12 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-base outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 required
               >
                 {studyYears.map((year) => (
@@ -225,7 +225,7 @@ export default function LecturerPanel({ teacher }) {
               <select
                 value={courseForm.semester}
                 onChange={(e) => setCourseForm({ ...courseForm, semester: e.target.value })}
-                className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="min-h-12 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-base outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 required
               >
                 {getSemestersForYear(courseForm.academic_year).map((semester) => (
@@ -233,18 +233,18 @@ export default function LecturerPanel({ teacher }) {
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex min-h-11 items-center gap-3 text-sm text-slate-700">
               <input
                 type="checkbox"
                 checked={courseForm.is_elective}
                 onChange={(e) => setCourseForm({ ...courseForm, is_elective: e.target.checked })}
-                className="h-4 w-4 accent-blue-600"
+                className="h-5 w-5 accent-blue-600"
               />
               Elective course
             </label>
             <button
               type="submit"
-              className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+              className="min-h-12 rounded-xl bg-blue-700 px-4 py-3 text-base font-bold text-white transition hover:bg-blue-800"
             >
               Create Course
             </button>
@@ -256,22 +256,22 @@ export default function LecturerPanel({ teacher }) {
           )}
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="mb-4 text-xl font-bold text-slate-800">Your Courses</h3>
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h3 className="mb-4 text-lg font-bold text-slate-800 sm:text-xl">Your Courses</h3>
           {classList.length === 0 ? (
             <p className="text-sm text-slate-600">You have not created any courses yet.</p>
           ) : (
             <div className="grid max-h-90 gap-3 overflow-y-auto overscroll-contain pr-1">
               {classList.map((course) => (
-                <div key={course.class_id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <span className="text-sm text-slate-700">
+                <div key={course.class_id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:items-center">
+                  <span className="min-w-0 flex-1 break-words text-sm text-slate-700">
                     <strong>{course.course_code}</strong> - {course.course_name} ({formatStudyYear(course.academic_year)}, {course.semester})
                   </span>
                   <button
                     type="button"
                     onClick={() => handleDeleteCourse(course)}
                     disabled={deletingClassId === course.class_id}
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-wait disabled:bg-red-400"
+                    className="min-h-10 shrink-0 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-wait disabled:bg-red-400"
                   >
                     {deletingClassId === course.class_id ? 'Deleting...' : 'Delete'}
                   </button>
@@ -282,7 +282,7 @@ export default function LecturerPanel({ teacher }) {
         </div>
       </div>
 
-      <div className="mt-5 flex flex-col gap-3 md:flex-row">
+      <div className="mt-4 flex flex-col gap-3 sm:mt-5 md:flex-row">
         <select
           value={selectedClassId}
           onChange={(e) => {
@@ -290,7 +290,7 @@ export default function LecturerPanel({ teacher }) {
             localStorage.setItem('attendance_selected_class', e.target.value);
             setSessionFeedback(null);
           }}
-          className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
         >
           <option value="">-- Select Course --</option>
           {classList.map((c) => (
@@ -304,7 +304,7 @@ export default function LecturerPanel({ teacher }) {
           <button
             onClick={handleStartSession}
             disabled={sessionLoading}
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:bg-emerald-400"
+            className="min-h-12 rounded-xl bg-emerald-600 px-5 py-3 text-base font-bold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:bg-emerald-400"
           >
             {sessionLoading ? 'Generating Code...' : 'Open Attendance Code'}
           </button>
@@ -312,7 +312,7 @@ export default function LecturerPanel({ teacher }) {
           <button
             onClick={handleCloseSession}
             disabled={sessionLoading}
-            className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-wait disabled:bg-red-400"
+            className="min-h-12 rounded-xl bg-red-600 px-5 py-3 text-base font-bold text-white transition hover:bg-red-700 disabled:cursor-wait disabled:bg-red-400"
           >
             {sessionLoading ? 'Ending Session...' : 'End Session'}
           </button>
@@ -322,9 +322,9 @@ export default function LecturerPanel({ teacher }) {
       {sessionFeedback && <p className="mt-3 text-sm font-bold text-red-600">{sessionFeedback.message}</p>}
 
       {activeSession && (
-        <div className="mt-5 rounded-2xl border-2 border-dashed border-blue-500 bg-blue-50 p-5 text-center">
+        <div className="mt-4 rounded-2xl border-2 border-dashed border-blue-500 bg-blue-50 p-4 text-center sm:mt-5 sm:p-5">
           <h4 className="text-sm font-bold uppercase tracking-[0.2em] text-blue-700">LIVE ATTENDANCE CODE</h4>
-          <h1 className="my-3 text-5xl font-black tracking-[0.5rem] text-emerald-600">{activeSession.session_code}</h1>
+          <h1 className="my-3 break-all text-4xl font-black tracking-[0.3rem] text-emerald-600 sm:text-5xl sm:tracking-[0.5rem]">{activeSession.session_code}</h1>
           <p className="text-sm text-slate-600">Provide this code to class members to mark PRESENT.</p>
         </div>
       )}

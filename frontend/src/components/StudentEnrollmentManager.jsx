@@ -99,12 +99,12 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
     }
   };
 
-  if (!selectedClassId) return <p style={{ marginTop: '20px', color: '#666' }}>Select one of your courses to manage students.</p>;
+  if (!selectedClassId) return <p className="mt-5 text-sm text-slate-600">Select one of your courses to manage students.</p>;
 
   return (
-    <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h3 className="mt-0 text-xl font-bold text-slate-800">Add Students to the Course</h3>
-      <p className="mt-0 text-sm text-slate-600">
+    <section className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:mt-8 sm:p-5">
+      <h3 className="text-lg font-bold text-slate-800 sm:text-xl">Add Students to the Course</h3>
+      <p className="mt-1 text-sm leading-5 text-slate-600">
         This course is for {selectedClass?.academic_year || 'an unassigned year'}, {selectedClass?.semester || 'an unassigned semester'}.
         Add all students in this cohort, or enter one student code below.
       </p>
@@ -113,7 +113,7 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
         type="button"
         onClick={handleAddCohort}
         disabled={addingCohort || !selectedClass?.academic_year || !selectedClass?.semester}
-        className="mb-4 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mb-4 mt-4 min-h-12 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {addingCohort ? 'Adding cohort…' : `Add all ${selectedClass?.academic_year || ''} ${selectedClass?.semester || ''} students`}
       </button>
@@ -125,13 +125,13 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
           onChange={(event) => setStudentCode(event.target.value)}
           placeholder="Student code"
           aria-label="Student code"
-          className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 md:col-span-2"
+          className="min-h-12 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-base outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 md:col-span-2"
           required
         />
         <button
           type="submit"
           disabled={addingCohort}
-          className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 md:col-span-2"
+          className="min-h-12 rounded-xl bg-emerald-600 px-4 py-3 text-base font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 md:col-span-2"
         >
           Add Student to Course
         </button>
@@ -146,7 +146,7 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
       <button
         type="button"
         onClick={() => setShowStudents(true)}
-        className="mt-4 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-800"
+        className="mt-4 min-h-12 w-full rounded-xl bg-blue-700 px-4 py-3 text-base font-bold text-white transition hover:bg-blue-800"
       >
         View Enrolled Students ({students.length})
       </button>
@@ -159,7 +159,7 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
           aria-labelledby="enrolled-students-title"
           onClick={(event) => event.target === event.currentTarget && setShowStudents(false)}
         >
-          <div className="max-h-[80vh] w-full max-w-170 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+          <div className="max-h-[80vh] w-full max-w-170 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
             <div className="mb-3 flex items-center justify-between gap-4">
               <h3 id="enrolled-students-title" className="m-0 text-xl font-bold text-slate-800">
                 Enrolled Students ({students.length})
@@ -182,14 +182,14 @@ export default function StudentEnrollmentManager({ teacher, selectedClassId, sel
               <div className="grid gap-2">
                 {students.map((student) => (
                   <div key={student.student_id} className="flex items-center justify-between gap-3 rounded-xl border-b border-slate-200 px-2 py-3">
-                    <span className="text-sm text-slate-700">
+                    <span className="min-w-0 flex-1 break-words text-sm text-slate-700">
                       <strong>{student.student_code}</strong> - {student.name_myanmar}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveStudent(student)}
                       disabled={addingCohort}
-                      className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-10 shrink-0 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Remove
                     </button>
