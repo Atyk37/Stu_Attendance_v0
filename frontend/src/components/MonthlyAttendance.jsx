@@ -61,15 +61,16 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
   }, [month, refreshKey, selectedClassId, teacher.teacher_id]);
 
   if (!selectedClassId) return null;
-  const days = sheet ? Array.from({ length: 22 }, (_, index) => index + 1) : [];
+  const sessions = sheet?.sessions || [];
+  const days = sheet ? Array.from({ length: Math.max(22, sessions.length) }, (_, index) => index + 1) : [];
   const attendanceSummary = days.map((day) => {
-    if (!sheet?.attendance_dates?.[day - 1]) return null;
+    if (!sessions[day - 1]) return null;
     const totalStudents = sheet.students.length;
     const present = sheet.students.filter((student) => student.days[day] === 'PRESENT').length;
     const absent = Math.max(totalStudents - present, 0);
     return { present, absent };
   });
-  const recordedSessionCount = sheet?.attendance_dates?.length || 0;
+  const recordedSessionCount = sessions.length;
 
   return (
     <section className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:mt-8 sm:p-5">
@@ -117,7 +118,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
               </tr>
               <tr className="bg-slate-50 text-slate-700">
                 {days.map((day) => (
-                  <th key={day} className="border border-slate-300 py-2 ">{sheet.attendance_dates?.[day - 1] || '\u00a0'}</th>
+                  <th key={day} className="border border-slate-300 py-2 ">{sessions[day - 1]?.date_label || '\u00a0'}</th>
                 ))}
               </tr>
             </thead>
@@ -148,7 +149,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
               ))}
 
               <tr className="bg-emerald-50 text-center font-bold text-emerald-700">
-                <td colSpan="3" className="border border-slate-300 p-2 text-left">Present Students</td>
+                <td colSpan={3} className="border border-slate-300 p-2 text-left">Present Students</td>
                 {attendanceSummary.map((summary, index) => (
                   <td key={index} className="border border-slate-300 p-2">
                     {summary ? summary.present || '' : ''}
@@ -158,7 +159,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
                 <td className="border border-slate-300 p-2"></td>
               </tr>
               <tr className="bg-red-50 text-center font-bold text-red-700">
-                <td colSpan="3" className="border border-slate-300 p-2 text-left">Absent Students</td>
+                <td colSpan={3} className="border border-slate-300 p-2 text-left">Absent Students</td>
                 {attendanceSummary.map((summary, index) => (
                   <td key={index} className="border border-slate-300 p-2">
                     {summary ? summary.absent || '' : ''}

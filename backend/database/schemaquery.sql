@@ -130,7 +130,7 @@ CREATE TABLE Attendance (
         FOREIGN KEY (session_id) REFERENCES AttendanceSessions(session_id)
         ON DELETE CASCADE,
 
-    UNIQUE KEY uq_enrollment_date (enrollment_id, attendance_date)
+    UNIQUE KEY uq_enrollment_session (enrollment_id, session_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE AttendanceDeviceClaims (

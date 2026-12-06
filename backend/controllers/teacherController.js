@@ -464,30 +464,27 @@ exports.getMonthlyAttendance = async (req, res) => {
          s.student_id,
          s.student_code,
          s.name_myanmar,
-         DATE_FORMAT(a.attendance_date, '%Y-%m-%d') AS attendance_date_key,
-         DATE_FORMAT(a.attendance_date, '%e/%c') AS attendance_date_label,
+         sessions.session_id,
+         DATE_FORMAT(sessions.created_at, '%Y-%m-%d') AS session_date_key,
+         DATE_FORMAT(sessions.created_at, '%e/%c') AS session_date_label,
+         DATE_FORMAT(sessions.created_at, '%l:%i %p') AS session_time_label,
          a.status
        FROM Enrollments e
        JOIN Students s ON s.student_id = e.student_id
+       LEFT JOIN AttendanceSessions sessions
+         ON sessions.class_id = e.class_id
+        AND sessions.created_at >= ?
+        AND sessions.created_at < DATE_ADD(?, INTERVAL 1 MONTH)
        LEFT JOIN Attendance a
          ON a.enrollment_id = e.enrollment_id
-        AND a.attendance_date >= ?
-        AND a.attendance_date < DATE_ADD(?, INTERVAL 1 MONTH)
+        AND a.session_id = sessions.session_id
        WHERE e.class_id = ?
-       ORDER BY s.student_code, a.attendance_date`,
+       ORDER BY s.student_code, sessions.created_at, sessions.session_id`,
       [monthStart, monthStart, req.params.classId]
     );
 
-    const attendanceDates = [...new Map(
-      rows
-        .filter((row) => row.attendance_date_key)
-        .map((row) => [row.attendance_date_key, row.attendance_date_label])
-    ).entries()].sort(([firstDate], [secondDate]) => firstDate.localeCompare(secondDate));
-
-    const dateSlots = new Map(
-      attendanceDates.map(([dateKey, dateLabel], index) => [dateKey, { slot: index + 1, label: dateLabel }])
-    );
-
+    const sessions = [];
+    const sessionSlots = new Map();
     const students = new Map();
     rows.forEach((row) => {
       if (!students.has(row.student_id)) {
@@ -502,20 +499,35 @@ exports.getMonthlyAttendance = async (req, res) => {
         });
       }
 
-      if (row.attendance_date_key && dateSlots.has(row.attendance_date_key)) {
-        const student = students.get(row.student_id);
-        const dateSlot = dateSlots.get(row.attendance_date_key);
-        student.days[dateSlot.slot] = row.status;
-        student.attendance_dates[dateSlot.slot] = dateSlot.label;
+      if (row.session_id !== null) {
+        let slot = sessionSlots.get(row.session_id);
+        if (!slot) {
+          slot = sessions.length + 1;
+          sessionSlots.set(row.session_id, slot);
+          sessions.push({
+            session_id: row.session_id,
+            date_label: row.session_date_label,
+            time_label: row.session_time_label
+          });
+        }
 
-        if (row.status === 'PRESENT') student.present_days += 1;
-        if (row.status === 'ABSENT') student.absent_days += 1;
+        const student = students.get(row.student_id);
+        const status = row.status || 'ABSENT';
+        student.days[slot] = status;
+        student.attendance_dates[slot] = row.session_date_label;
       }
+    });
+
+    students.forEach((student) => {
+      Object.values(student.days).forEach((status) => {
+        if (status === 'PRESENT') student.present_days += 1;
+        else student.absent_days += 1;
+      });
     });
 
     res.json({
       month: monthStart.slice(0, 7),
-      attendance_dates: attendanceDates.map(([, label]) => label),
+      sessions,
       students: [...students.values()]
     });
   } catch (err) {

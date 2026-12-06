@@ -194,13 +194,13 @@ exports.submitAttendance = async (req, res) => {
       await connection.query('SELECT enrollment_id FROM Enrollments WHERE enrollment_id = ? FOR UPDATE', [enrollmentId]);
 
       const [existingAttendance] = await connection.query(
-        'SELECT attendance_id FROM Attendance WHERE enrollment_id = ? AND attendance_date = CURDATE() LIMIT 1',
-        [enrollmentId]
+        'SELECT attendance_id FROM Attendance WHERE enrollment_id = ? AND session_id = ? LIMIT 1',
+        [enrollmentId, activeSession.session_id]
       );
 
       if (existingAttendance.length > 0) {
         await connection.rollback();
-        return res.status(409).json({ success: false, message: 'Attendance has already been recorded for today.' });
+        return res.status(409).json({ success: false, message: 'Attendance has already been recorded for this session.' });
       }
 
       await connection.query(
@@ -245,15 +245,18 @@ exports.getAttendanceHistory = async (req, res) => {
         co.course_code, co.course_name,
         t.name AS teacher_name, cl.academic_year, cl.semester,
         COALESCE(a.attendance_date, CURDATE()) AS attendance_date, 
-        COALESCE(a.status, 'ABSENT') AS status
+        COALESCE(a.status, 'ABSENT') AS status,
+        a.session_id,
+        DATE_FORMAT(sessions.created_at, '%l:%i %p') AS session_time
       FROM Students st
       INNER JOIN Enrollments e ON st.student_id = e.student_id
       INNER JOIN Classes cl ON e.class_id = cl.class_id
       INNER JOIN Courses co ON cl.course_id = co.course_id
       INNER JOIN Teachers t ON cl.teacher_id = t.teacher_id
       LEFT JOIN Attendance a ON e.enrollment_id = a.enrollment_id
+      LEFT JOIN AttendanceSessions sessions ON a.session_id = sessions.session_id
       WHERE st.student_code = ?
-      ORDER BY a.attendance_date DESC;
+      ORDER BY a.attendance_date DESC, a.session_id DESC;
     `;
     const [rows] = await db.query(sql, [studentCode.toUpperCase()]);
 
