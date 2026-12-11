@@ -70,15 +70,15 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
     const absent = Math.max(totalStudents - present, 0);
     return { present, absent };
   });
-  const recordedSessionCount = sessions.length;
-
   return (
     <section className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:mt-8 sm:p-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h3 className="text-lg font-bold text-slate-800 sm:text-xl">Monthly Attendance Record</h3>
           <p className="text-sm text-slate-600">Mark: P Present · A Absent</p>
-          <p className="text-sm leading-5 text-slate-600">This month contributes up to 25% of the four-month total, based on recorded attendance dates.</p>
+          <p className="text-sm leading-5 text-slate-600">
+            Each month has 16 study times. The displayed percentage uses cumulative present times divided by 16 times for each elapsed month, recalculated up to four months.
+          </p>
         </div>
         <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-slate-700 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
           Month
@@ -114,7 +114,7 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
                   <th key={day} className="border border-slate-300 p-2">{day}</th>
                 ))}
                 <th rowSpan="2" className="border border-slate-300 p-2">Total</th>
-                <th rowSpan="2" className="border border-slate-300 p-2">Attendance % (of term)</th>
+                <th rowSpan="2" className="border border-slate-300 p-2">Cumulative attendance %</th>
               </tr>
               <tr className="bg-slate-50 text-slate-700">
                 {days.map((day) => (
@@ -141,8 +141,8 @@ export default function MonthlyAttendance({ teacher, selectedClassId, refreshKey
                   })}
                   <td className="border border-slate-200 p-2 font-bold">{student.present_days || '-'}</td>
                   <td className="border border-slate-200 p-2 font-bold">
-                    {recordedSessionCount
-                      ? `${((student.present_days / recordedSessionCount) * 25).toFixed(1)}%`
+                    {student.cumulative_attendance_percentage !== undefined
+                      ? `${student.cumulative_attendance_percentage.toFixed(1)}%`
                       : '-'}
                   </td>
                 </tr>

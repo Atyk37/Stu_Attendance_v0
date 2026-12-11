@@ -459,6 +459,30 @@ exports.getMonthlyAttendance = async (req, res) => {
     );
     if (ownedClasses.length === 0) return res.status(403).json({ error: 'You can only view attendance for your own classes.' });
 
+    const [termStartRows] = await db.query(
+      `SELECT DATE_FORMAT(MIN(created_at), '%Y-%m-01') AS term_start
+       FROM AttendanceSessions
+       WHERE class_id = ?`,
+      [req.params.classId]
+    );
+
+    const termStart = termStartRows[0]?.term_start || monthStart;
+    const selectedYear = Number(monthStart.slice(0, 4));
+    const selectedMonth = Number(monthStart.slice(5, 7));
+    const termStartYear = Number(String(termStart).slice(0, 4));
+    const termStartMonth = Number(String(termStart).slice(5, 7));
+    const elapsedMonthCount = (selectedYear - termStartYear) * 12 + selectedMonth - termStartMonth + 1;
+    const cumulativeMonthCount = elapsedMonthCount > 0
+      ? Math.min(Math.max(elapsedMonthCount, 1), 4)
+      : 1;
+
+    const cumulativeStartDate = new Date(
+      selectedYear,
+      selectedMonth - 1 - (cumulativeMonthCount - 1),
+      1
+    );
+    const cumulativeStart = `${cumulativeStartDate.getFullYear()}-${String(cumulativeStartDate.getMonth() + 1).padStart(2, '0')}-01`;
+
     const [rows] = await db.query(
       `SELECT
          s.student_id,
@@ -525,8 +549,55 @@ exports.getMonthlyAttendance = async (req, res) => {
       });
     });
 
+    const [cumulativeRows] = await db.query(
+      `SELECT
+         s.student_id,
+         DATE_FORMAT(sessions.created_at, '%Y-%m') AS session_month,
+         a.status
+       FROM Enrollments e
+       JOIN Students s ON s.student_id = e.student_id
+       LEFT JOIN AttendanceSessions sessions
+         ON sessions.class_id = e.class_id
+        AND sessions.created_at >= ?
+        AND sessions.created_at < DATE_ADD(?, INTERVAL 1 MONTH)
+       LEFT JOIN Attendance a
+         ON a.enrollment_id = e.enrollment_id
+        AND a.session_id = sessions.session_id
+       WHERE e.class_id = ?
+       ORDER BY s.student_id, sessions.created_at, sessions.session_id`,
+      [cumulativeStart, monthStart, req.params.classId]
+    );
+
+    const monthlyPresentCounts = new Map();
+    cumulativeRows.forEach((row) => {
+      if (!row.session_month || row.status !== 'PRESENT') return;
+      const key = `${row.student_id}|${row.session_month}`;
+      monthlyPresentCounts.set(key, Math.min((monthlyPresentCounts.get(key) || 0) + 1, 16));
+    });
+
+    const cumulativeStudyTimes = cumulativeMonthCount * 16;
+    [...students.values()].forEach((student) => {
+      const cumulativePresentCount = Array.from(monthlyPresentCounts.entries())
+        .filter(([key]) => key.startsWith(`${student.student_id}|`))
+        .reduce((total, [, presentCount]) => total + presentCount, 0);
+
+      student.monthly_present_count = Math.min(student.present_days, 16);
+      student.monthly_study_times = 16;
+      student.monthly_attendance_percentage = Number(
+        ((student.monthly_present_count / 16) * 100).toFixed(1)
+      );
+      student.cumulative_present_count = cumulativePresentCount;
+      student.cumulative_study_times = cumulativeStudyTimes;
+      student.cumulative_attendance_percentage = Number(
+        ((cumulativePresentCount / cumulativeStudyTimes) * 100).toFixed(1)
+      );
+    });
+
     res.json({
       month: monthStart.slice(0, 7),
+      study_times_per_month: 16,
+      cumulative_month_count: cumulativeMonthCount,
+      cumulative_study_times: cumulativeStudyTimes,
       sessions,
       students: [...students.values()]
     });
