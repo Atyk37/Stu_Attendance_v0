@@ -13,7 +13,7 @@ const previews = [
       email: 'student@example.com',
       name: 'Aung Thura Kyaw',
       role: 'student',
-      activationCode: '482731',
+      activationCode: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
       studentCode: 'KPTMYK-001253'
     }
   },
@@ -23,7 +23,7 @@ const previews = [
       email: 'teacher@example.com',
       name: 'Teacher Example',
       role: 'teacher',
-      activationCode: '739164',
+      activationCode: '90f8e7d6c5b4a3928170f6e5d4c3b2a19',
       username: 'teacher.example'
     }
   }

@@ -23,6 +23,10 @@ exports.buildActivationEmail = ({
   const safeEmail = escapeHtml(email);
   const safeAccountIdentifier = escapeHtml(accountIdentifier);
   const safeActivationCode = escapeHtml(activationCode);
+  const activationCodeLength = String(activationCode ?? '').length;
+  const activationCodeFontSize = activationCodeLength > 24 ? 18 : activationCodeLength > 16 ? 22 : 28;
+  const activationCodeLetterSpacing = activationCodeLength > 24 ? 2 : activationCodeLength > 16 ? 3 : 5;
+  const activationCodeLineHeight = activationCodeFontSize + 8;
   const text = [
     `Hello ${name},`,
     '',
@@ -87,8 +91,8 @@ exports.buildActivationEmail = ({
             <tr>
               <td style="padding:4px 32px 20px;">
                 <p style="margin:0 0 9px;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#475569;">Your one-time activation code</p>
-                <div style="padding:18px 12px;border:1px dashed #93c5fd;border-radius:12px;background-color:#eff6ff;text-align:center;">
-                  <span style="font-family:Consolas,'Courier New',monospace;font-size:28px;line-height:36px;font-weight:bold;letter-spacing:5px;color:#1d4ed8;word-break:break-all;">${safeActivationCode}</span>
+                <div style="width:100%;box-sizing:border-box;padding:18px 12px;border:1px dashed #93c5fd;border-radius:12px;background-color:#eff6ff;text-align:center;overflow-wrap:anywhere;">
+                  <span style="font-family:Consolas,'Courier New',monospace;font-size:${activationCodeFontSize}px;line-height:${activationCodeLineHeight}px;font-weight:bold;letter-spacing:${activationCodeLetterSpacing}px;color:#1d4ed8;word-break:break-all;">${safeActivationCode}</span>
                 </div>
                 <p style="margin:10px 0 0;font-size:12px;line-height:18px;color:#64748b;">This code can be used once and expires in <strong>7 days</strong>.</p>
               </td>

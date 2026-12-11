@@ -1148,9 +1148,9 @@ function AdminPanel({ admin }) {
               {credentials.student_code && (
                 <p><span className="text-emerald-800">Student code:</span> <strong>{credentials.student_code}</strong></p>
               )}
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-emerald-800">One-time activation code</p>
-                <p className="mt-2 break-all rounded-xl bg-white px-4 py-3 font-mono text-lg font-bold tracking-wide">
+                <p className="mt-2 w-full max-w-full overflow-hidden break-all rounded-xl bg-white px-4 py-3 text-center font-mono text-sm font-bold leading-6 tracking-wider sm:text-base">
                   {credentials.activation_code}
                 </p>
               </div>
